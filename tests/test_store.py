@@ -62,3 +62,55 @@ def test_risposta_senza_token_si_vede_nel_log(kobo, caplog):
     with caplog.at_level("WARNING", "abskobo"):
         client.post("/kobo/chiave/v1/auth/refresh", json={})
     assert "auth/refresh" in caplog.text and "text/html" in caplog.text and "sfida" not in caplog.text
+
+
+def b64(data):
+    return base64.b64encode(json.dumps(data).encode()).decode()
+
+
+@pytest.fixture
+def strict(tmp_path):
+    """Uno store che, come quello vero, risponde 400 a un token non suo."""
+    seen, fake = [], Flask("store")
+
+    @fake.get("/v1/library/sync")
+    def sync():
+        token = request.headers.get("x-kobo-synctoken")
+        seen.append(token)
+        if token and not token.startswith("good."):
+            return Response('{"ResponseStatus":{"ErrorCode":"BadToken"}}', 400, content_type="application/json")
+        return Response("[]", headers={"x-kobo-synctoken": "good.new"}, content_type="application/json")
+
+    server = make_server("127.0.0.1", 0, fake, threaded=True)
+    threading.Thread(target=server.serve_forever, daemon=True).start()
+    app = create_app(Config(abs_url="http://127.0.0.1:9", public_url="http://kobo.test", data_dir=str(tmp_path),
+                            store_url="http://127.0.0.1:%d" % server.server_port, kepubify=shutil.which("true")))
+    db = app.extensions["abskobo"]["db"]
+    db.run("INSERT INTO users VALUES('u','u','t')")
+    db.run("INSERT INTO devices(user_id,name,key) VALUES('u','Aura','chiave')")
+    client = app.test_client()
+
+    def sync_with(token):
+        r = client.get("/kobo/chiave/v1/library/sync", headers={"x-kobo-synctoken": token} if token else {})
+        assert r.status_code == 200
+        return json.loads(base64.b64decode(r.headers["x-kobo-synctoken"]))["store"]
+    yield sync_with, seen
+    server.shutdown()
+
+
+CWA = {"version": "1-1-0", "data": {"raw_kobo_store_token": "good.cwa", "books_last_modified": 1}}
+
+
+@pytest.mark.parametrize("token,sent", [
+    (None, [""]),
+    ("good.x", ["good.x"]),
+    (b64(CWA), ["good.cwa"]),                                                     # veniva da Calibre-Web
+    (b64({"version": "1-2-0", "data": {"books_last_created": 1}}), [""]),       # veniva da kobobridge
+    (b64({"app": "abskobo", "device": 1, "seq": 0, "store": None}), [""]),      # nostro, mai visto lo store
+    (b64({"app": "abskobo", "device": 1, "seq": 0, "store": b64(CWA)}), ["good.cwa"]),  # salvato dalla 0.1.1
+    ("scaduto.y", ["scaduto.y", ""]),                                           # rifiutato: riparte da capo
+])
+def test_allo_store_arriva_solo_il_suo_token(strict, token, sent):
+    sync_with, seen = strict
+    assert sync_with(token) == "good.new"
+    assert seen == sent

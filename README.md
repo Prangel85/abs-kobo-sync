@@ -55,7 +55,7 @@ Limiti: solo EPUB senza DRM (no PDF, MOBI, CBZ, audiolibri). Sottolineature e no
 |---|---|---|
 | `KOBO_STORE_PROXY` | `true` | `false` esclude del tutto lo store Kobo |
 | `CACHE_MAX_MB` | `4096` | Spazio per i libri convertiti; i meno usati vengono eliminati |
-| `LOG_LEVEL` | `INFO` | |
+| `LOG_LEVEL` | `INFO` | `DEBUG` mostra anche copertine e rimandi allo store |
 
 Nel volume `data` ci sono le chiavi API di ABS e l'elenco di cosa è su ciascun lettore: includilo nei backup.
 

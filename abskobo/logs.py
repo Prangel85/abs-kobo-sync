@@ -27,6 +27,8 @@ def install(app):
     @app.after_request
     def _line(response):
         if request.path != "/health":
-            log.info("%s %s -> %s in %.0f ms", request.method, redact(request.path),
+            # Rimandi allo store e copertine sono decine per sync: si vedono solo con LOG_LEVEL=DEBUG.
+            routine = response.status_code == 307 or (response.status_code < 400 and request.path.endswith("image.jpg"))
+            log.log(logging.DEBUG if routine else logging.INFO, "%s %s -> %s in %.0f ms", request.method, redact(request.path),
                      response.status_code, (time.monotonic() - g.started) * 1000)
         return response

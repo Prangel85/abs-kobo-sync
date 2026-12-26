@@ -123,15 +123,35 @@ def item(kind, book, state=None, removed=False):
 
 
 # -- sincronizzazione ----------------------------------------------------------------
-def read_token(raw):
-    """Il nostro token avvolge quello del negozio, così il Kobo ne conserva uno solo."""
+def _decode(raw):
     try:
         data = json.loads(base64.b64decode(raw + "=" * (-len(raw) % 4), validate=True))
-        if data.get("app") == "abskobo":
-            return data
-    except (ValueError, AttributeError):
-        pass
-    return {"device": None, "seq": None, "store": raw or None}
+        return data if isinstance(data, dict) else {}
+    except (ValueError, TypeError):
+        return {}
+
+
+def store_token(raw):
+    """Il token dello store contenuto in `raw`, o "" se non c'è.
+
+    Quello vero è fatto di due blocchi separati da un punto. Un Kobo che prima usava Calibre-Web
+    (o simili) ne ha uno che lo avvolge: allo store va dato solo il suo, altrimenti risponde 400.
+    """
+    if not isinstance(raw, str):
+        return ""
+    if "." in raw:
+        return raw
+    inner = (_decode(raw).get("data") or {})
+    inner = inner.get("raw_kobo_store_token") if isinstance(inner, dict) else None
+    return inner if isinstance(inner, str) and "." in inner else ""
+
+
+def read_token(raw):
+    """Il nostro token avvolge quello del negozio, così il Kobo ne conserva uno solo."""
+    data = _decode(raw)
+    if data.get("app") == "abskobo":
+        return dict(data, store=store_token(data.get("store")))
+    return {"device": None, "seq": None, "store": store_token(raw)}
 
 
 def write_token(device_id, seq, store, more):
@@ -243,9 +263,13 @@ def _sync():
         log.error("sync senza i libri di ABS: %s", e)
         out, ops, more = [], [], False
 
-    headers, store_token = {}, token["store"]
+    headers, kobo_token = {}, token["store"]
     if not more:
-        r = ext("store").fetch("v1/library/sync", {SYNC_HEADER: store_token})
+        r = ext("store").fetch("v1/library/sync", {SYNC_HEADER: kobo_token})
+        if r is not None and r.status_code == 400 and kobo_token:
+            log.warning("lo store Kobo non accetta il token salvato: riparto da un elenco completo")
+            kobo_token = ""
+            r = ext("store").fetch("v1/library/sync", {SYNC_HEADER: kobo_token})
         if r is not None and r.status_code == 401 and time.monotonic() - _last_401.get(device_id, -1e9) > 120:
             # Credenziali del negozio scadute: il Kobo le rinnova e riprova da solo. Una volta sola,
             # così un problema con il negozio non blocca i libri di ABS.
@@ -257,13 +281,14 @@ def _sync():
                 results = r.json()
                 if isinstance(results, list):
                     out += results
-                    store_token = r.headers.get(SYNC_HEADER) or store_token
+                    kobo_token = r.headers.get(SYNC_HEADER) or kobo_token
                     headers = {k: v for k, v in r.headers.items()
                                if k.lower() in ("x-kobo-sync", "x-kobo-sync-mode", "x-kobo-recent-reads")}
             except ValueError:
                 log.warning("risposta del negozio non leggibile, la ignoro")
         elif r is not None:
-            log.warning("il negozio Kobo ha risposto %s al sync", r.status_code)
+            code = re.search(r'"ErrorCode"\s*:\s*"([\w. -]{1,60})"', r.text)
+            log.warning("lo store Kobo ha risposto %s al sync%s", r.status_code, ": " + code.group(1) if code else "")
     else:
         headers["x-kobo-sync"] = "continue"
 
@@ -273,7 +298,7 @@ def _sync():
            request.headers.get("x-kobo-devicemodel") or device["model"],
            agent.group(2) if agent else device["firmware"], device_id)
     headers = {k.lower(): v for k, v in headers.items()}
-    headers[SYNC_HEADER] = write_token(device_id, seq + 1, store_token, more)
+    headers[SYNC_HEADER] = write_token(device_id, seq + 1, kobo_token, more)
     log.info("sync di «%s»: %d elementi%s", device["name"], len(out), ", continua" if "x-kobo-sync" in headers else "")
     response = jsonify(out)
     response.headers.update(headers)

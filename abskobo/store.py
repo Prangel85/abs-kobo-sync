@@ -19,7 +19,8 @@ class Store:
         headers = {k: v for k, v in request.headers.items()
                    if k.lower() not in _DROP_REQUEST and not k.lower().startswith(("cf-", "x-forwarded-"))}
         # Cloudflare aggiunge "br", che qui non si sa decomprimere: il Kobo riceverebbe dati illeggibili.
-        headers = {k: v for k, v in headers.items() if k.lower() != "accept-encoding"}
+        headers = {k: v for k, v in headers.items() if k.lower() != "accept-encoding"
+                   and k.lower() not in {e.lower() for e in extra or {}}}
         headers["Accept-Encoding"] = "gzip"
         headers.update(extra or {})
         return {k: v for k, v in headers.items() if v is not None}
