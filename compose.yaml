@@ -1,7 +1,7 @@
 services:
   abs-kobo:
     build: .
-    image: abs-kobo:0.1.0
+    image: abs-kobo:0.1.1
     container_name: abs-kobo
     restart: unless-stopped
     environment:

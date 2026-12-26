@@ -292,6 +292,8 @@ def initialization():
         except (ValueError, AttributeError):
             pass
     if not resources:
+        if r is not None:
+            log.warning("inizializzazione: risposta %s dello store non utilizzabile, uso quella interna", r.status_code)
         resources = build_resources(prefix(), prefix())
     resources.update({
         "library_sync": prefix() + "/v1/library/sync",
@@ -308,6 +310,13 @@ def initialization():
 def auth(kind):
     r = ext("store").fetch("v1/auth/" + kind)
     if r is not None and r.status_code < 500:
+        try:
+            usable = r.status_code != 200 or bool(r.json().get("AccessToken"))
+        except (ValueError, AttributeError):
+            usable = False
+        if not usable:  # si descrive la risposta senza scriverne il contenuto: può avere credenziali
+            log.warning("auth/%s: lo store ha risposto 200 ma senza token (%s, %d byte)", kind,
+                        r.headers.get("Content-Type"), len(r.content))
         return Response(r.content, r.status_code, ext("store").headers_of(r))
     # Negozio spento o irraggiungibile: basta un token qualunque perché il sync prosegua.
     body = request.get_json(silent=True) or {}
