@@ -1,0 +1,23 @@
+[project]
+name = "abs-kobo"
+version = "0.1.0"
+description = "Sincronizza gli ebook di Audiobookshelf con un Kobo, progresso compreso."
+license = { file = "LICENSE" }
+requires-python = ">=3.11"
+dependencies = ["flask>=3,<4", "lxml>=5,<7", "requests>=2.32,<3", "waitress>=3,<4"]
+
+[project.optional-dependencies]
+dev = ["pytest"]
+
+[build-system]
+requires = ["setuptools>=70"]
+build-backend = "setuptools.build_meta"
+
+[tool.setuptools]
+packages = ["abskobo"]
+
+[tool.setuptools.package-data]
+abskobo = ["templates/*.html"]
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]

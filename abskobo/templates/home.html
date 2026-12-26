@@ -1,0 +1,28 @@
+{% extends "base.html" %}
+{% macro choice(id, chosen, shelves) %}
+<fieldset><legend>Libri da sincronizzare</legend>
+<label><input type="radio" name="scope" value="some" {{ 'checked' if chosen is not none }}>Solo queste collezioni</label>
+<div class="sub">{% for c in collections %}<label><input type="checkbox" name="collection" value="{{ c.id }}" {{ 'checked' if chosen is not none and c.id in chosen }}>{{ c.name }} <span class="soft">({{ c['items']|length }})</span></label>
+{% else %}<p class="soft">In Audiobookshelf non ci sono collezioni. Creane una, per esempio «Kobo», e ricarica la pagina.</p>{% endfor %}
+{% for gone in (chosen or []) if gone not in collections|map(attribute='id')|list %}<label><input type="checkbox" name="collection" value="{{ gone }}" checked>Collezione non più presente <span class="soft">(finché è scelta, nessun libro viene tolto dal Kobo)</span></label>{% endfor %}</div>
+<label><input type="radio" name="scope" value="all" {{ 'checked' if chosen is none }}>Tutta la libreria</label></fieldset>
+<label><input type="checkbox" name="shelves" {{ 'checked' if shelves }}>Mostra le collezioni come scaffali sul Kobo</label>
+{% endmacro %}
+{% block body %}
+<header><h1>I tuoi Kobo</h1><form method="post" action="/logout"><input type="hidden" name="csrf" value="{{ csrf }}"><span class="soft">{{ me.name }}</span> <button class="quiet">Esci</button></form></header>
+{% if error %}<section class="note" role="alert">{{ error }}</section>{% endif %}
+{% for d in devices %}<section><h2>{{ d.name }}</h2>
+{% if d.when %}<p class="soft">Ultimo sync {{ d.when }} · {{ d.here }} libri{% if d.model %} · {{ d.model }}{% endif %}{% if d.firmware %} · firmware {{ d.firmware }}{% endif %}</p>
+{% else %}<p class="soft">Non ha ancora sincronizzato.</p>{% endif %}
+<details {{ 'open' if not d.when }}><summary>Come collegarlo</summary>
+<p>Collega il Kobo al computer e apri il file nascosto <strong>.kobo/Kobo/Kobo eReader.conf</strong>. Sotto <strong>[OneStoreServices]</strong> sostituisci la riga <strong>api_endpoint</strong> con questa:</p>
+<code>api_endpoint={{ d.endpoint }}</code>
+<p class="soft">Chi ha questo indirizzo può scaricare i tuoi libri: non condividerlo. Per tornare indietro rimetti api_endpoint=https://storeapi.kobo.com</p></details>
+<details><summary>Cosa sincronizzare</summary><form method="post" action="/devices/{{ d.id }}"><input type="hidden" name="csrf" value="{{ csrf }}">
+{{ choice(d.id, d.chosen, d.shelves) }}<div class="row"><button>Salva</button></div></form></details>
+<div class="row">{% if d.hidden %}<form method="post" action="/devices/{{ d.id }}/restore"><input type="hidden" name="csrf" value="{{ csrf }}"><button class="quiet">Rimanda i libri tolti dal Kobo ({{ d.hidden }})</button></form>{% endif %}</div>
+<details><summary>Scollega</summary><form method="post" action="/devices/{{ d.id }}/delete"><input type="hidden" name="csrf" value="{{ csrf }}"><p class="soft">L'indirizzo smette subito di funzionare. I libri in Audiobookshelf non cambiano.</p><button class="quiet">Scollega questo Kobo</button></form></details></section>{% endfor %}
+<section><h2>Aggiungi un Kobo</h2><form method="post" action="/devices"><input type="hidden" name="csrf" value="{{ csrf }}">
+<label for="name">Nome</label><input id="name" type="text" name="name" placeholder="Kobo Aura" maxlength="60">
+{{ choice('new', default, true) }}<div class="row"><button>Aggiungi</button></div></form></section>
+{% endblock %}
