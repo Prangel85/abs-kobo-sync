@@ -2,6 +2,7 @@
 <header><h1>Audiobookshelf sul Kobo</h1></header>
 <section><h2>Entra</h2>
 <p class="soft">Serve una chiave API di Audiobookshelf. La crea un amministratore in Impostazioni → Chiavi API, scegliendo l'utente di cui sincronizzare i libri.</p>
-<form method="post" action="/login"><label for="token">Chiave API</label>
+{% if sso %}<p class="soft">Hai già effettuato l'accesso come <strong>{{ sso }}</strong>. La chiave serve solo questa volta, per abbinarti al tuo utente di Audiobookshelf.</p>{% endif %}
+<form method="post" action="/login"><input type="hidden" name="csrf" value="{{ csrf }}"><label for="token">Chiave API</label>
 <input id="token" type="password" name="token" autocomplete="off" required>
 <div class="row"><button>Entra</button></div></form></section>{% endblock %}

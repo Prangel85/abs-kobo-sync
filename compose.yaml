@@ -1,7 +1,7 @@
 services:
   abs-kobo:
     build: .
-    image: abs-kobo:0.1.2
+    image: abs-kobo:0.2.0
     container_name: abs-kobo
     restart: unless-stopped
     environment:
@@ -9,6 +9,9 @@ services:
       ABS_URL: ${ABS_URL:?manca in .env}
       # Indirizzo pubblico, quello che userà il Kobo
       PUBLIC_URL: https://${KOBO_HOST:?manca in .env}
+      # Facoltativo, vedi README: accesso con un proxy di autenticazione
+      AUTH_PROXY_HEADER: ${AUTH_PROXY_HEADER:-}
+      AUTH_PROXY_TRUSTED_IPS: ${AUTH_PROXY_TRUSTED_IPS:-}
       TZ: Europe/Rome
     volumes:
       - data:/data

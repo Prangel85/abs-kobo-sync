@@ -1,6 +1,6 @@
 [project]
 name = "abs-kobo"
-version = "0.1.2"
+version = "0.2.0"
 description = "Sincronizza gli ebook di Audiobookshelf con un Kobo, progresso compreso."
 license = { file = "LICENSE" }
 requires-python = ">=3.11"

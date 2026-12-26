@@ -27,6 +27,11 @@ def serve(app):
     return "http://127.0.0.1:%d" % server.server_port, server
 
 
+def login(s, base, key):
+    csrf = s.get(base + "/").text.split('name="csrf" value="')[1].split('"')[0]
+    return s.post(base + "/login", data={"token": key, "csrf": csrf})
+
+
 class Abs:
     def __init__(self):
         r = requests.post(URL + "/login", json={"username": "root", "password": "pw123456"}).json()["user"]
@@ -155,7 +160,7 @@ def world(tmp_path_factory):
 
     def pair(name, **form):
         s = requests.Session()
-        s.post(config.public_url + "/login", data={"token": key})
+        login(s, config.public_url, key)
         page = s.get(config.public_url + "/").text
         csrf = page.split('name="csrf" value="')[1].split('"')[0]
         s.post(config.public_url + "/devices", data={"csrf": csrf, "name": name, "shelves": "on", **form})
@@ -169,7 +174,7 @@ def world(tmp_path_factory):
 def test_01_accesso(world):
     base = world.config.public_url
     assert requests.get(base + "/kobo/sbagliata/v1/library/sync").status_code == 401
-    r = requests.post(base + "/login", data={"token": "falsa"})
+    r = login(requests.Session(), base, "falsa")
     assert "non accetta questa chiave" in r.text
     assert requests.post(base + "/devices", data={"name": "x"}).text.count("Entra")
     assert not world.db.one("SELECT 1 FROM devices WHERE name='x'")
@@ -375,7 +380,7 @@ def test_18_isolamento_fra_utenti(world):
     key = a("POST", "/api/api-keys", json={"name": "o", "userId": u["id"], "isActive": True})["apiKey"]["apiKey"]
     s = requests.Session()
     base = world.config.public_url
-    page = s.post(base + "/login", data={"token": key}).text
+    page = login(s, base, key).text
     assert "<h2>Aura" not in page and "ospite" in page
     csrf = page.split('name="csrf" value="')[1].split('"')[0]
     s.post(base + "/devices/%d/delete" % world.aura_id, data={"csrf": csrf})

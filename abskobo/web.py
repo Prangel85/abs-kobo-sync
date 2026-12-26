@@ -1,4 +1,5 @@
 """La pagina per collegare i Kobo. Si entra con la chiave API di Audiobookshelf."""
+import ipaddress
 import json
 import secrets
 import time
@@ -23,12 +24,47 @@ def own_device(device_id):
     return ext("db").one("SELECT * FROM devices WHERE id=? AND user_id=?", device_id, session.get("user", ""))
 
 
+def proxy_name():
+    """L'utente già riconosciuto dal proxy di autenticazione, se l'opzione è accesa."""
+    config = ext("config")
+    if not config.auth_header:
+        return ""
+    if config.auth_trusted:
+        try:
+            peer = ipaddress.ip_address(request.remote_addr or "")
+        except ValueError:
+            return ""
+        if not any(peer in network for network in config.auth_trusted):
+            return ""
+    return request.headers.get(config.auth_header, "").strip()[:200]
+
+
+def open_session(user_id, name=""):
+    session.clear()
+    session.update(user=user_id, sso=name, csrf=secrets.token_urlsafe(24))
+    session.permanent = True
+
+
+def follow_proxy():
+    """Tiene la sessione allineata a chi dice di essere il proxy: mai quella di un altro."""
+    name = proxy_name()
+    if "user" in session and session.get("sso", "") != name:
+        session.clear()
+    if name:
+        link = ext("db").one("SELECT user_id FROM sso WHERE name=?", name)
+        if not link:
+            session.pop("user", None)
+        elif session.get("user") != link["user_id"]:
+            open_session(link["user_id"], name)
+
+
 @bp.before_request
 def guard():
+    follow_proxy()
     if request.endpoint not in ("web.home", "web.login") and not user():
         return redirect(url_for("web.home"))
     # I moduli valgono solo se partono da questa pagina.
-    if request.method == "POST" and request.endpoint != "web.login":
+    if request.method == "POST":
         if not secrets.compare_digest(request.form.get("csrf", ""), session.get("csrf") or "-"):
             flash("La pagina era scaduta, riprova.")
             return redirect(url_for("web.home"))
@@ -49,7 +85,8 @@ def headers(response):
 def home():
     me = user()
     if not me:
-        return render_template("login.html")
+        session.setdefault("csrf", secrets.token_urlsafe(24))
+        return render_template("login.html", csrf=session["csrf"], sso=proxy_name())
     db, collections, error = ext("db"), [], None
     try:
         collections = sorted(ext("library").snapshot(me, max_age=15)["collections"], key=lambda c: c["name"].lower())
@@ -65,7 +102,7 @@ def home():
         d["when"] = time.strftime("%d/%m/%Y %H:%M", time.localtime(d["last_sync"] / 1000)) if d["last_sync"] else None
     default = {c["id"] for c in collections if c["name"].strip().lower() == "kobo"}
     return render_template("home.html", me=me, devices=devices, collections=collections, default=default,
-                           error=error, csrf=session.get("csrf"))
+                           error=error, csrf=session.get("csrf"), sso=proxy_name())
 
 
 @bp.post("/login")
@@ -85,14 +122,17 @@ def login():
         return redirect(url_for("web.home"))
     ext("db").run("INSERT INTO users VALUES(?,?,?) ON CONFLICT(id) DO UPDATE SET name=excluded.name, "
                   "token=excluded.token", me["id"], me.get("username") or "", token)
-    session.clear()
-    session.update(user=me["id"], csrf=secrets.token_urlsafe(24))
-    session.permanent = True
+    name = proxy_name()
+    if name:
+        ext("db").run("INSERT OR REPLACE INTO sso VALUES(?,?)", name, me["id"])
+    open_session(me["id"], name)
     return redirect(url_for("web.home"))
 
 
 @bp.post("/logout")
 def logout():
+    if proxy_name():  # uscire dal proxy tocca al proxy: qui si toglie l'abbinamento
+        ext("db").run("DELETE FROM sso WHERE name=?", proxy_name())
     session.clear()
     return redirect(url_for("web.home"))
 

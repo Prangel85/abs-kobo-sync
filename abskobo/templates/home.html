@@ -9,7 +9,7 @@
 <label><input type="checkbox" name="shelves" {{ 'checked' if shelves }}>Mostra le collezioni come scaffali sul Kobo</label>
 {% endmacro %}
 {% block body %}
-<header><h1>I tuoi Kobo</h1><form method="post" action="/logout"><input type="hidden" name="csrf" value="{{ csrf }}"><span class="soft">{{ me.name }}</span> <button class="quiet">Esci</button></form></header>
+<header><h1>I tuoi Kobo</h1><form method="post" action="/logout"><input type="hidden" name="csrf" value="{{ csrf }}"><span class="soft">{{ me.name }}</span> <button class="quiet">{{ "Cambia utente" if sso else "Esci" }}</button></form></header>
 {% if error %}<section class="note" role="alert">{{ error }}</section>{% endif %}
 {% for d in devices %}<section><h2>{{ d.name }}</h2>
 {% if d.when %}<p class="soft">Ultimo sync {{ d.when }} · {{ d.here }} libri{% if d.model %} · {{ d.model }}{% endif %}{% if d.firmware %} · firmware {{ d.firmware }}{% endif %}</p>

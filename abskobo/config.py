@@ -1,5 +1,7 @@
 """Configurazione, solo da variabili d'ambiente."""
+import ipaddress
 import os
+import re
 import shutil
 from dataclasses import dataclass
 
@@ -21,6 +23,8 @@ class Config:
     timeout: float = 30.0
     kepubify: str = "kepubify"
     port: int = 8484
+    auth_header: str = ""  # intestazione con l'utente messa dal proxy di autenticazione; vuota = spento
+    auth_trusted: tuple = ()  # reti da cui accettarla; vuota = tutte
 
     @classmethod
     def from_env(cls, env=os.environ):
@@ -30,7 +34,17 @@ class Config:
         for name in ("ABS_URL", "PUBLIC_URL"):
             if not env[name].startswith(("http://", "https://")):
                 raise SystemExit(name + " deve iniziare con http:// o https://")
+        header = (env.get("AUTH_PROXY_HEADER") or "").strip()
+        if header and not re.fullmatch(r"[A-Za-z0-9-]+", header):
+            raise SystemExit("AUTH_PROXY_HEADER non è un nome di intestazione valido")
+        try:
+            trusted = tuple(ipaddress.ip_network(n.strip(), strict=False)
+                            for n in (env.get("AUTH_PROXY_TRUSTED_IPS") or "").split(",") if n.strip())
+        except ValueError as e:
+            raise SystemExit("AUTH_PROXY_TRUSTED_IPS: %s" % e) from None
         config = cls(
+            auth_header=header,
+            auth_trusted=trusted,
             abs_url=env["ABS_URL"].rstrip("/"),
             public_url=env["PUBLIC_URL"].rstrip("/"),
             data_dir=env.get("DATA_DIR") or "/data",

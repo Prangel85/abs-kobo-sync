@@ -57,6 +57,24 @@ Limiti: solo EPUB senza DRM (no PDF, MOBI, CBZ, audiolibri). Sottolineature e no
 | `CACHE_MAX_MB` | `4096` | Spazio per i libri convertiti; i meno usati vengono eliminati |
 | `LOG_LEVEL` | `INFO` | `DEBUG` mostra anche copertine e rimandi allo store |
 
+### Proxy di autenticazione
+
+La pagina web può stare dietro authentik, Authelia o simili. **`/kobo/` va escluso dall'autenticazione**: il lettore non
+sa fare il login, e lì l'accesso è protetto dalla chiave contenuta nell'indirizzo.
+
+Di base la pagina chiede comunque la chiave API di ABS. Per entrare direttamente con l'utente del proxy:
+
+| Variabile | |
+|---|---|
+| `AUTH_PROXY_HEADER` | Intestazione con il nome utente, p.es. `X-authentik-username` o `Remote-User`. Vuota: spento |
+| `AUTH_PROXY_TRUSTED_IPS` | Facoltativa. Indirizzi o reti da cui accettarla, separati da virgole, p.es. `172.18.0.5` |
+
+La chiave API serve solo al primo accesso, per abbinare l'utente del proxy a quello di ABS. «Cambia utente» toglie l'abbinamento.
+
+> Chi può scrivere quell'intestazione può entrare come chiunque. Accendi l'opzione solo se la pagina si raggiunge
+> unicamente dal proxy **e** il proxy imposta o rimuove sempre l'intestazione. Con il forward auth di Traefik deve
+> comparire in `authResponseHeaders`, altrimenti passerebbe quella inviata dal browser.
+
 Nel volume `data` ci sono le chiavi API di ABS e l'elenco di cosa è su ciascun lettore: includilo nei backup.
 
 ## Test

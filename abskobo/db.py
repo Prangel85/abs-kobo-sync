@@ -7,6 +7,7 @@ from contextlib import contextmanager
 
 SCHEMA = """
 CREATE TABLE IF NOT EXISTS users(id TEXT PRIMARY KEY, name TEXT, token TEXT);
+CREATE TABLE IF NOT EXISTS sso(name TEXT PRIMARY KEY, user_id TEXT NOT NULL);
 CREATE TABLE IF NOT EXISTS devices(
   id INTEGER PRIMARY KEY AUTOINCREMENT, user_id TEXT NOT NULL, name TEXT, key TEXT UNIQUE,
   collections TEXT, shelves INTEGER DEFAULT 1, last_sync INTEGER, model TEXT, firmware TEXT,
