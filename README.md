@@ -172,6 +172,15 @@ libraries it finds.** The [workflow](.github/workflows/docker.yml) shows how to 
 
 To add a language to the web page, add its dictionary to `abskobo/i18n.py`.
 
+## How this project was made
+
+I did not write this code myself. The code, the tests and this documentation were written by
+[Claude](https://claude.com/claude-code), Anthropic's AI assistant. I had the idea, decided what the app should do, and
+tried it on my own Kobo and server, where I use it.
+
+There is an automated test suite that runs against a real Audiobookshelf, but the code has not had an independent review
+by a developer. Keep that in mind before exposing it to the internet. Bug reports, reviews and corrections are welcome.
+
 ## Credits and license
 
 Based on [kobobridge](https://github.com/Rezarys/kobobridge) by Younes Z. (MIT). Conversion by
