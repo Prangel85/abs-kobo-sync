@@ -172,14 +172,6 @@ libraries it finds.** The [workflow](.github/workflows/docker.yml) shows how to 
 
 To add a language to the web page, add its dictionary to `abskobo/i18n.py`.
 
-To release a version, set it in `abskobo/__init__.py`, commit, and push the matching tag:
-
-```sh
-git tag v1.2.3 && git push origin v1.2.3
-```
-
-GitHub Actions runs the tests and publishes the image as `1.2.3`, `1.2` and `latest`.
-
 ## Credits and license
 
 Based on [kobobridge](https://github.com/Rezarys/kobobridge) by Younes Z. (MIT). Conversion by
