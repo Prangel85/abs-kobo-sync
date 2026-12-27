@@ -8,7 +8,7 @@ from abskobo import position as P
 from epubs import make
 
 KEPUBIFY = os.environ.get("KEPUBIFY") or shutil.which("kepubify")
-pytestmark = pytest.mark.skipif(not KEPUBIFY, reason="manca kepubify")
+pytestmark = pytest.mark.skipif(not KEPUBIFY, reason="kepubify is missing")
 
 
 @pytest.fixture(scope="module")
@@ -20,7 +20,7 @@ def pair(tmp_path_factory):
     return original, kepub
 
 
-def test_kepubify_non_tocca_il_testo(pair):
+def test_kepubify_leaves_the_text_alone(pair):
     with P.Epub(pair[0]) as o, P.Epub(pair[1]) as k:
         for i, section in enumerate(o.spine):
             j, _ = k.index_of(section["path"])
@@ -28,7 +28,7 @@ def test_kepubify_non_tocca_il_testo(pair):
             assert a == b
 
 
-def test_andata_e_ritorno_su_ogni_span(pair):
+def test_round_trip_on_every_span(pair):
     checked = 0
     with P.Epub(pair[0]) as o, P.Epub(pair[1]) as k:
         for i, section in enumerate(o.spine):
@@ -41,7 +41,7 @@ def test_andata_e_ritorno_su_ogni_span(pair):
     assert checked > 100
 
 
-def test_percorso_completo(pair):
+def test_full_path(pair):
     if os.environ.get("TEST_EPUB"):
         pytest.skip("solo con l'EPUB di prova")
     for source, style in (("OEBPS/Text/due.xhtml", "full"), ("Text/due.xhtml", "opf")):
@@ -52,7 +52,7 @@ def test_percorso_completo(pair):
         assert back["Location"]["Source"] == source
 
 
-def test_cfi_con_id_e_intervallo(pair):
+def test_cfi_with_id_and_range(pair):
     if os.environ.get("TEST_EPUB"):
         pytest.skip("solo con l'EPUB di prova")
     plain = P.abs_to_kobo(*pair, "epubcfi(/6/4!/4/4/1:0)", 0.1)
@@ -62,16 +62,16 @@ def test_cfi_con_id_e_intervallo(pair):
 
 
 @pytest.mark.parametrize("cfi", [None, "", "boh", "epubcfi(/6/99!/4)", "epubcfi()", 7])
-def test_cfi_assente_o_rotto_usa_la_percentuale(pair, cfi):
+def test_missing_or_broken_cfi_uses_the_percentage(pair, cfi):
     found = P.abs_to_kobo(*pair, cfi, 0.5)
     assert found["ProgressPercent"] == 50 and found["Location"]["Value"].startswith("kobo.")
 
 
-def test_span_sconosciuto(pair):
+def test_unknown_span(pair):
     assert P.kobo_to_abs(*pair, "nessuno.xhtml", "kobo.1.1", 10) is None
 
 
-def test_capitolo_senza_span(tmp_path):
+def test_chapter_without_spans(tmp_path):
     original, kepub = make(tmp_path / "s.epub", spaced=True), str(tmp_path / "s.kepub.epub")
     subprocess.run([KEPUBIFY, "-o", kepub, original], check=True, capture_output=True)
     cfi, fraction, _ = P.kobo_to_abs(original, kepub, "OEBPS/Text/due%20bis.xhtml", "kobo.1.1", 50)
@@ -79,7 +79,7 @@ def test_capitolo_senza_span(tmp_path):
     assert P.abs_to_kobo(original, kepub, cfi, fraction)["ContentSourceProgressPercent"] == 50
 
 
-def test_copertina_aggiunta_da_kepubify(pair):
+def test_cover_added_by_kepubify(pair):
     if os.environ.get("TEST_EPUB"):
         pytest.skip("solo con l'EPUB di prova")
     assert P.kobo_to_abs(*pair, "OEBPS/kepubify-titlepage-dummy.xhtml", "kobo.1.1")[1] == 0

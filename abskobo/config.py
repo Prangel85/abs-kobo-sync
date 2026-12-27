@@ -7,7 +7,7 @@ from dataclasses import dataclass
 
 
 def _flag(value, default):
-    return default if value in (None, "") else str(value).strip().lower() in ("1", "true", "yes", "si", "on")
+    return default if value in (None, "") else str(value).strip().lower() in ("1", "true", "yes", "on")
 
 
 @dataclass
@@ -30,13 +30,13 @@ class Config:
     def from_env(cls, env=os.environ):
         missing = [n for n in ("ABS_URL", "PUBLIC_URL") if not env.get(n)]
         if missing:
-            raise SystemExit("Variabili mancanti: " + ", ".join(missing))
+            raise SystemExit("Missing variables: " + ", ".join(missing))
         for name in ("ABS_URL", "PUBLIC_URL"):
             if not env[name].startswith(("http://", "https://")):
-                raise SystemExit(name + " deve iniziare con http:// o https://")
+                raise SystemExit(name + " must start with http:// or https://")
         header = (env.get("AUTH_PROXY_HEADER") or "").strip()
         if header and not re.fullmatch(r"[A-Za-z0-9-]+", header):
-            raise SystemExit("AUTH_PROXY_HEADER non è un nome di intestazione valido")
+            raise SystemExit("AUTH_PROXY_HEADER is not a valid header name")
         try:
             trusted = tuple(ipaddress.ip_network(n.strip(), strict=False)
                             for n in (env.get("AUTH_PROXY_TRUSTED_IPS") or "").split(",") if n.strip())
@@ -55,5 +55,5 @@ class Config:
             port=int(env.get("PORT") or 8484),
         )
         if not shutil.which(config.kepubify):
-            raise SystemExit("kepubify non trovato: " + config.kepubify)
+            raise SystemExit("kepubify not found: " + config.kepubify)
         return config

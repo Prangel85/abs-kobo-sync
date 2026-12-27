@@ -49,7 +49,7 @@ class Files:
                     for chunk in r.iter_content(1 << 16):
                         f.write(chunk)
                 if not zipfile.is_zipfile(original):
-                    raise ValueError("il file scaricato non è un EPUB valido")
+                    raise ValueError("the downloaded file is not a valid EPUB")
                 if book["is_kepub"] or not self._convert(original, kepub, book):
                     os.link(original, kepub)
                 os.rename(temp, self._dir(book))
@@ -63,11 +63,11 @@ class Files:
         try:
             done = subprocess.run([self.kepubify, "-o", kepub, original], capture_output=True, timeout=80)
         except subprocess.TimeoutExpired:
-            log.warning("conversione troppo lunga, invio l'EPUB originale: %s", book["title"])
+            log.warning("conversion took too long, sending the original EPUB: %s", book["title"])
         else:
             if done.returncode == 0 and os.path.exists(kepub):
                 return True
-            log.warning("conversione fallita, invio l'EPUB originale: %s: %s", book["title"],
+            log.warning("conversion failed, sending the original EPUB: %s: %s", book["title"],
                         done.stderr.decode("utf-8", "replace")[-300:])
         if os.path.exists(kepub):
             os.unlink(kepub)
@@ -105,7 +105,7 @@ class Files:
             try:
                 self.get(book, client)
             except Exception as e:
-                log.warning("preparazione di %s non riuscita: %s", book["title"], e)
+                log.warning("could not prepare '%s': %s", book["title"], e)
             finally:
                 with self._guard:
                     self._queued.discard(self._dir(book))

@@ -9,7 +9,7 @@ _KEY = re.compile(r"/kobo/[^/?\s]+")
 
 
 def redact(text):
-    return _KEY.sub("/kobo/<chiave>", str(text))
+    return _KEY.sub("/kobo/<key>", str(text))
 
 
 def configure():

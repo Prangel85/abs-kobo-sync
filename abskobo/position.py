@@ -138,7 +138,7 @@ class Epub:
         if index not in self._docs:
             name = self.spine[index]["path"]
             if self.zip.getinfo(name).file_size > MAX_CHAPTER:
-                raise ValueError("capitolo troppo grande")
+                raise ValueError("chapter too large")
             self._docs[index] = _parse(self.zip.read(name))
         return self._docs[index]
 

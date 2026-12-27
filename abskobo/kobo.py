@@ -41,7 +41,7 @@ def _key(_endpoint, values):
 def _authenticate():
     g.device = ext("db").one("SELECT * FROM devices WHERE key=?", g.key) if g.key else None
     if not g.device:
-        return jsonify({"error": "dispositivo sconosciuto"}), 401
+        return jsonify({"error": "unknown device"}), 401
     g.user = ext("db").one("SELECT * FROM users WHERE id=?", g.device["user_id"])
     return None
 
@@ -260,14 +260,14 @@ def _sync():
     try:
         out, ops, more = local_changes(device, g.user, bool(token.get("more")))
     except AbsError as e:
-        log.error("sync senza i libri di ABS: %s", e)
+        log.error("sync without the ABS books: %s", e)
         out, ops, more = [], [], False
 
     headers, kobo_token = {}, token["store"]
     if not more:
         r = ext("store").fetch("v1/library/sync", {SYNC_HEADER: kobo_token})
         if r is not None and r.status_code == 400 and kobo_token:
-            log.warning("lo store Kobo non accetta il token salvato: riparto da un elenco completo")
+            log.warning("the Kobo store rejects the saved token: starting over with a full list")
             kobo_token = ""
             r = ext("store").fetch("v1/library/sync", {SYNC_HEADER: kobo_token})
         if r is not None and r.status_code == 401 and time.monotonic() - _last_401.get(device_id, -1e9) > 120:
@@ -285,10 +285,10 @@ def _sync():
                     headers = {k: v for k, v in r.headers.items()
                                if k.lower() in ("x-kobo-sync", "x-kobo-sync-mode", "x-kobo-recent-reads")}
             except ValueError:
-                log.warning("risposta del negozio non leggibile, la ignoro")
+                log.warning("unreadable response from the Kobo store, ignoring it")
         elif r is not None:
             code = re.search(r'"ErrorCode"\s*:\s*"([\w. -]{1,60})"', r.text)
-            log.warning("lo store Kobo ha risposto %s al sync%s", r.status_code, ": " + code.group(1) if code else "")
+            log.warning("the Kobo store answered %s to the sync%s", r.status_code, ": " + code.group(1) if code else "")
     else:
         headers["x-kobo-sync"] = "continue"
 
@@ -299,7 +299,7 @@ def _sync():
            agent.group(2) if agent else device["firmware"], device_id)
     headers = {k.lower(): v for k, v in headers.items()}
     headers[SYNC_HEADER] = write_token(device_id, seq + 1, kobo_token, more)
-    log.info("sync di «%s»: %d elementi%s", device["name"], len(out), ", continua" if "x-kobo-sync" in headers else "")
+    log.info("sync of '%s': %d entries%s", device["name"], len(out), ", more to come" if "x-kobo-sync" in headers else "")
     response = jsonify(out)
     response.headers.update(headers)
     return response
@@ -318,7 +318,7 @@ def initialization():
             pass
     if not resources:
         if r is not None:
-            log.warning("inizializzazione: risposta %s dello store non utilizzabile, uso quella interna", r.status_code)
+            log.warning("initialization: unusable %s response from the store, using the built-in one", r.status_code)
         resources = build_resources(prefix(), prefix())
     resources.update({
         "library_sync": prefix() + "/v1/library/sync",
@@ -340,7 +340,7 @@ def auth(kind):
         except (ValueError, AttributeError):
             usable = False
         if not usable:  # describe the response without logging its body: it may hold credentials
-            log.warning("auth/%s: lo store ha risposto 200 ma senza token (%s, %d byte)", kind,
+            log.warning("auth/%s: the store answered 200 but without a token (%s, %d bytes)", kind,
                         r.headers.get("Content-Type"), len(r.content))
         return Response(r.content, r.status_code, ext("store").headers_of(r))
     # Store disabled or unreachable: any token will do for the sync to go on.
@@ -369,7 +369,7 @@ def book_state(book_uuid):
             return jsonify({"error": str(e)}), 502
     states = (request.get_json(silent=True) or {}).get("ReadingStates")
     if not isinstance(states, list) or not states or not isinstance(states[0], dict):
-        return jsonify({"error": "ReadingStates mancante"}), 400
+        return jsonify({"error": "missing ReadingStates"}), 400
     library.kobo_state(g.user, g.device, book, states[0])
     result = {"EntitlementId": book_uuid}
     for name in ("CurrentBookmark", "Statistics", "StatusInfo"):
@@ -384,7 +384,7 @@ def book_delete(book_uuid):
     if not book:
         return passthrough("v1/library/" + book_uuid)
     ext("db").set_dev_item(g.device["id"], book["id"], hidden=1)
-    log.info("«%s» tolto da «%s»; in Audiobookshelf resta", book["title"], g.device["name"])
+    log.info("'%s' removed from '%s'; it stays in Audiobookshelf", book["title"], g.device["name"])
     return "", 204
 
 
@@ -392,12 +392,12 @@ def book_delete(book_uuid):
 def download(book_uuid):
     book = own_book(book_uuid)
     if not book:
-        return jsonify({"error": "libro sconosciuto"}), 404
+        return jsonify({"error": "unknown book"}), 404
     try:
         _, kepub = ext("files").get(book, ext("library").client(g.user))
     except (AbsError, OSError, ValueError) as e:
-        log.error("download di «%s» non riuscito: %s", book["title"], e)
-        return jsonify({"error": "download non riuscito"}), 502
+        log.error("download of '%s' failed: %s", book["title"], e)
+        return jsonify({"error": "download failed"}), 502
     return send_file(kepub, mimetype="application/epub+zip", conditional=True,
                      as_attachment=True, download_name=book["uuid"] + ".kepub.epub")
 

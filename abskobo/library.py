@@ -113,7 +113,7 @@ class Library:
             try:
                 self._push(user, book)
             except (AbsError, OSError, ValueError) as e:
-                log.warning("progresso di «%s» salvato, lo invio ad ABS al prossimo sync: %s", book["title"], e)
+                log.warning("progress of '%s' saved, it goes to ABS at the next sync: %s", book["title"], e)
 
     def push_dirty(self, user):
         for row in self.db.all("SELECT s.item_id, i.data FROM states s JOIN items i USING(item_id) "
@@ -128,7 +128,7 @@ class Library:
                     continue
                 if isinstance(e, AbsError) and e.status is None:
                     raise
-                log.warning("progresso di «%s» non inviato: %s", book["title"], e)
+                log.warning("progress of '%s' not sent: %s", book["title"], e)
 
     def _push(self, user, book):
         row = self.db.one("SELECT * FROM states WHERE user_id=? AND item_id=?", user["id"], book["id"])
@@ -149,7 +149,7 @@ class Library:
         blank_open = (changed_in_abs and state.get("first") and state["Status"] == "Reading"
                       and (fraction or 0) <= 0.02 and (current.get("ebookProgress") or 0) > 0.03)
         if newer_in_abs or blank_open:
-            log.info("«%s»: in ABS la posizione è più recente, la rimando al Kobo", book["title"])
+            log.info("'%s': the position in ABS is more recent, sending it back to the Kobo", book["title"])
             self.db.run("DELETE FROM states WHERE user_id=? AND item_id=?", user["id"], book["id"])
             if device:
                 self.db.set_dev_item(device["id"], book["id"], state_sig="")
@@ -175,7 +175,7 @@ class Library:
         if payload:
             client.save_progress(book["id"], payload)
             sig = progress_sig(client.progress(book["id"]), book["has_audio"])
-            log.info("«%s»: Kobo -> ABS %s%%", book["title"], round(100 * (payload.get("ebookProgress") or 0)))
+            log.info("'%s': Kobo -> ABS %s%%", book["title"], round(100 * (payload.get("ebookProgress") or 0)))
         self.db.run("UPDATE states SET abs_sig=?, dirty=0 WHERE user_id=? AND item_id=?",
                     sig, user["id"], book["id"])
         if device:
@@ -199,10 +199,10 @@ class Library:
             found = position.kobo_to_abs(original, kepub, location["Source"], location.get("Value"),
                                          bookmark.get("ContentSourceProgressPercent"), body_step)
         except Exception as e:  # a malformed EPUB must not stop the sync
-            log.warning("«%s»: posizione non convertibile, uso la percentuale: %r", book["title"], e)
+            log.warning("'%s': position cannot be converted, using the percentage: %r", book["title"], e)
             return None
         if not found:
-            log.warning("«%s»: posizione Kobo non riconosciuta: %s", book["title"], location)
+            log.warning("'%s': unrecognised Kobo position: %s", book["title"], location)
             return None
         cfi, fraction, style = found
         if device and device.get("src_style") != style:
@@ -249,5 +249,5 @@ class Library:
         except AbsError:
             raise
         except Exception as e:
-            log.warning("«%s»: posizione ABS non convertibile, invio la percentuale: %r", book["title"], e)
+            log.warning("'%s': ABS position cannot be converted, sending the percentage: %r", book["title"], e)
             return None

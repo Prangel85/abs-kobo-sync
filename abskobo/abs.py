@@ -37,17 +37,17 @@ class AbsClient:
         try:
             r = self.session.request(method, self.base + path, timeout=self.timeout, **kw)
         except requests.RequestException as e:
-            raise AbsError("Audiobookshelf non raggiungibile: %s" % type(e).__name__) from e
+            raise AbsError("Audiobookshelf unreachable: %s" % type(e).__name__) from e
         if r.status_code >= 400:
             r.close()
-            raise AbsError("Audiobookshelf ha risposto %s a %s" % (r.status_code, path), r.status_code)
+            raise AbsError("Audiobookshelf answered %s to %s" % (r.status_code, path), r.status_code)
         return r
 
     def json(self, method, path, **kw):
         try:
             return self.call(method, path, **kw).json()
         except ValueError as e:
-            raise AbsError("Risposta non valida da Audiobookshelf per " + path) from e
+            raise AbsError("Invalid response from Audiobookshelf for " + path) from e
 
     def me(self):
         return self.json("GET", "/api/me")
@@ -113,7 +113,7 @@ def book_from_item(item):
         "id": item["id"],
         "uuid": item_uuid(item["id"]),
         "library": item.get("libraryId"),
-        "title": meta.get("title") or "Senza titolo",
+        "title": meta.get("title") or "Untitled",
         "authors": [a["name"] for a in meta.get("authors") or [] if a.get("name")],
         "series": series.get("name"),
         "sequence": series.get("sequence"),

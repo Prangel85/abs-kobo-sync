@@ -47,7 +47,7 @@ def kobo(tmp_path):
     server.shutdown()
 
 
-def test_risposta_leggibile_anche_dietro_cloudflare(kobo):
+def test_readable_response_behind_cloudflare(kobo):
     """Cloudflare adds `br` to Accept-Encoding: the Kobo did not ask for it and cannot read it."""
     client, seen, _ = kobo
     r = client.post("/kobo/chiave/v1/auth/refresh", json={}, headers={"Accept-Encoding": "gzip, br"})
@@ -56,7 +56,7 @@ def test_risposta_leggibile_anche_dietro_cloudflare(kobo):
     assert "br" not in seen[0]
 
 
-def test_risposta_senza_token_si_vede_nel_log(kobo, caplog):
+def test_response_without_token_is_logged(kobo, caplog):
     client, _, answer = kobo
     answer["body"] = "<html>sfida</html>"
     with caplog.at_level("WARNING", "abskobo"):
@@ -110,7 +110,7 @@ CWA = {"version": "1-1-0", "data": {"raw_kobo_store_token": "good.cwa", "books_l
     (b64({"app": "abskobo", "device": 1, "seq": 0, "store": b64(CWA)}), ["good.cwa"]),  # saved by 0.1.1
     ("scaduto.y", ["scaduto.y", ""]),                                           # rejected: start over
 ])
-def test_allo_store_arriva_solo_il_suo_token(strict, token, sent):
+def test_store_only_gets_its_own_token(strict, token, sent):
     sync_with, seen = strict
     assert sync_with(token) == "good.new"
     assert seen == sent

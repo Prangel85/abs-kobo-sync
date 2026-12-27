@@ -17,7 +17,7 @@ from werkzeug.serving import make_server
 from epubs import make
 
 URL, BOOKS = os.environ.get("ABS_TEST_URL"), os.environ.get("ABS_TEST_BOOKS")
-pytestmark = pytest.mark.skipif(not (URL and BOOKS), reason="manca ABS_TEST_URL")
+pytestmark = pytest.mark.skipif(not (URL and BOOKS), reason="ABS_TEST_URL is not set")
 STORE_BOOK = "11111111-2222-3333-4444-555555555555"
 
 
@@ -171,16 +171,16 @@ def world(tmp_path_factory):
     return w
 
 
-def test_01_accesso(world):
+def test_01_sign_in(world):
     base = world.config.public_url
     assert requests.get(base + "/kobo/sbagliata/v1/library/sync").status_code == 401
     r = login(requests.Session(), base, "falsa")
-    assert "non accetta questa chiave" in r.text
-    assert requests.post(base + "/devices", data={"name": "x"}).text.count("Entra")
+    assert "does not accept this key" in r.text
+    assert requests.post(base + "/devices", data={"name": "x"}).text.count("Sign in")
     assert not world.db.one("SELECT 1 FROM devices WHERE name='x'")
 
 
-def test_02_inizializzazione(world):
+def test_02_initialization(world):
     r = world.aura.get("/v1/initialization", headers={"CF-Connecting-IP": "1.2.3.4", "X-Forwarded-For": "1.2.3.4"})
     res = r.json()["Resources"]
     assert res["store_home"] == "www.kobo.com" and res["library_sync"].startswith(world.aura.at)
@@ -188,7 +188,7 @@ def test_02_inizializzazione(world):
     assert "cf-connecting-ip" not in sent and "x-forwarded-for" not in sent
 
 
-def test_03_primo_sync(world):
+def test_03_first_sync(world):
     k = world.aura
     k.sync()
     assert {m["Title"] for m in k.books.values()} == {"Libro 0", "Libro 1", "Libro 2", "Libro 3", "Acquistato"}
@@ -198,7 +198,7 @@ def test_03_primo_sync(world):
     assert k.sync() == ["NewEntitlement"]  # only the fake store's own, which repeats
 
 
-def test_04_download_e_copertina(world):
+def test_04_download_and_cover(world):
     k = world.aura
     book = k.books[k.by_title("Libro 0")]
     r = requests.get(book["DownloadUrls"][0]["Url"])
@@ -212,7 +212,7 @@ def test_04_download_e_copertina(world):
     assert "cdn.kobo.com" in k.get("/%s/300/400/false/image.jpg" % STORE_BOOK).headers["Location"]
 
 
-def test_05_kobo_verso_abs(world):
+def test_05_kobo_to_abs(world):
     k, item = world.aura, world.ids["Libro 0"]
     book = k.by_title("Libro 0")
     k.read(book, "ReadyToRead", 0)
@@ -224,7 +224,7 @@ def test_05_kobo_verso_abs(world):
     assert "ChangedReadingState" not in k.sync()  # does not bounce back to the reader that sent it
 
 
-def test_06_abs_verso_kobo(world):
+def test_06_abs_to_kobo(world):
     k, item = world.aura, world.ids["Libro 0"]
     cfi = world.abs.progress(item)["ebookLocation"]
     time.sleep(1.1)
@@ -238,7 +238,7 @@ def test_06_abs_verso_kobo(world):
     assert cfi != world.abs.progress(item)["ebookLocation"]
 
 
-def test_07_vince_il_piu_recente(world):
+def test_07_most_recent_wins(world):
     k, item = world.aura, world.ids["Libro 1"]
     book = k.by_title("Libro 1")
     k.read(book, "Reading", 40, "kobo.5.1")
@@ -250,7 +250,7 @@ def test_07_vince_il_piu_recente(world):
     assert k.states[book]["CurrentBookmark"]["ProgressPercent"] == 90
 
 
-def test_08_apertura_vuota_non_azzera(world):
+def test_08_blank_opening_does_not_reset(world):
     k, item = world.aura, world.ids["Libro 2"]
     world.abs("PATCH", "/api/me/progress/" + item, json={"ebookLocation": "epubcfi(/6/6!/4/30/1:0)", "ebookProgress": .5})
     k.read(k.by_title("Libro 2"), "Reading", 0, "kobo.1.1", "OEBPS/Text/uno.xhtml", at=time.time() + 5, chapter=0)
@@ -259,7 +259,7 @@ def test_08_apertura_vuota_non_azzera(world):
     assert k.states[k.by_title("Libro 2")]["CurrentBookmark"]["ProgressPercent"] == 50
 
 
-def test_09_finito_e_riletto(world):
+def test_09_finished_and_reread(world):
     k, item = world.aura, world.ids["Libro 0"]
     book = k.by_title("Libro 0")
     k.read(book, "Finished", 100, "kobo.1.1", "OEBPS/Text/uno.xhtml")
@@ -273,7 +273,7 @@ def test_09_finito_e_riletto(world):
     assert k.states[book]["StatusInfo"]["Status"] == "Finished"
 
 
-def test_10_secondo_kobo(world):
+def test_10_second_kobo(world):
     k, _ = world.pair("Nuovo", scope="all")
     k.sync()
     assert len(k.books) == 7
@@ -285,7 +285,7 @@ def test_10_secondo_kobo(world):
     assert mark["Location"]["Value"] == "kobo.7.2"  # between two Kobos the position is identical
 
 
-def test_11_collezione(world):
+def test_11_collection(world):
     k = world.aura
     gone, added = k.by_title("Libro 3"), world.ids["Libro 4"]
     world.abs("DELETE", "/api/collections/%s/book/%s" % (world.shelf["id"], world.ids["Libro 3"]))
@@ -296,7 +296,7 @@ def test_11_collezione(world):
     assert len(tag["Items"]) == 4 and gone not in str(tag)
 
 
-def test_12_tolto_dal_kobo(world):
+def test_12_removed_on_the_kobo(world):
     k = world.aura
     book = k.by_title("Libro 4")
     assert requests.delete(k.at + "/v1/library/" + book).status_code == 204
@@ -306,7 +306,7 @@ def test_12_tolto_dal_kobo(world):
     assert world.abs("GET", "/api/items/" + world.ids["Libro 4"])["id"]
 
 
-def test_13_risposta_persa_e_reset(world):
+def test_13_lost_response_and_reset(world):
     k = world.aura
     world.abs("POST", "/api/collections/%s/book" % world.shelf["id"], json={"id": world.ids["Libro 5"]})
     assert "Libro 5" in json.dumps(k.sync(lose_last=True))
@@ -318,7 +318,7 @@ def test_13_risposta_persa_e_reset(world):
     k.token = fresh.token
 
 
-def test_14_collezione_sparita_non_svuota(world):
+def test_14_missing_collection_does_not_empty(world):
     k, before = world.aura, None
     before = set(k.books)
     world.db.run("UPDATE devices SET collections=? WHERE id=?", json.dumps(["non-esiste"]), world.aura_id)
@@ -328,7 +328,7 @@ def test_14_collezione_sparita_non_svuota(world):
     k.sync()
 
 
-def test_15_metadati_e_file(world):
+def test_15_metadata_and_file(world):
     k, item = world.aura, world.ids["Libro 5"]
     world.abs("PATCH", "/api/items/%s/media" % item, json={"metadata": {"title": "Titolo nuovo",
               "series": [{"name": "Saga", "sequence": "2.5"}]}})
@@ -336,7 +336,7 @@ def test_15_metadati_e_file(world):
     assert k.books[k.by_title("Titolo nuovo")]["Series"]["NumberFloat"] == 2.5
 
 
-def test_16_negozio(world):
+def test_16_store(world):
     k = world.aura
     world.mode["continue"] = 2
     k.rounds = 0
@@ -354,7 +354,7 @@ def test_16_negozio(world):
     assert r.json()["path"].endswith("/state")
 
 
-def test_17_abs_spento(world):
+def test_17_abs_down(world):
     k, item = world.aura, world.ids["Libro 1"]
     good, world.config.abs_url = world.config.abs_url, "http://127.0.0.1:9"
     k.read(k.by_title("Libro 1"), "Reading", 50, "kobo.20.1", at=time.time() + 2)
@@ -368,7 +368,7 @@ def test_17_abs_spento(world):
     assert .4 < world.abs.progress(item)["ebookProgress"] < .6
 
 
-def test_18_isolamento_fra_utenti(world):
+def test_18_isolation_between_users(world):
     a = world.abs
     try:
         u = a("POST", "/api/users", json={"username": "ospite", "password": "pw", "type": "user", "isActive": True,
@@ -393,7 +393,7 @@ def test_18_isolamento_fra_utenti(world):
     assert k.get("/download/%s/kepub" % book).status_code == 404
 
 
-def test_19_file_sostituito(world):
+def test_19_replaced_file(world):
     k, item = world.aura, world.ids["Libro 1"]
     book = k.by_title("Libro 1")
     make(os.path.join(BOOKS, "Autrice Prova", "Libro 1", "Libro 1.epub"), "Libro 1", paragraphs=60)

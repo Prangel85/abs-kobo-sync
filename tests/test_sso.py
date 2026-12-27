@@ -51,54 +51,54 @@ def post(client, path, name=None, **form):
 
 
 def inside(page, who):
-    return "I tuoi Kobo" in page and ">%s</span>" % who in page
+    return "Your Kobos" in page and ">%s</span>" % who in page
 
 
-def test_spento_ignora_l_intestazione(make):
+def test_off_ignores_the_header(make):
     app = make()
     c = app.test_client()
     post(c, "/login", "anna.sso", token="chiave-anna")
     assert inside(home(c), "anna")
-    assert "Chiave API" in home(app.test_client(), "anna.sso")
+    assert "API key" in home(app.test_client(), "anna.sso")
 
 
-def test_chiave_solo_la_prima_volta(make):
+def test_key_only_the_first_time(make):
     app = make(auth_header="X-User")
     c = app.test_client()
-    assert "anna.sso" in home(c, "anna.sso") and "Chiave API" in home(c, "anna.sso")
+    assert "anna.sso" in home(c, "anna.sso") and "API key" in home(c, "anna.sso")
     post(c, "/login", "anna.sso", token="chiave-anna")
     assert inside(home(app.test_client(), "anna.sso"), "anna")  # another browser, no key
-    assert "Chiave API" in home(app.test_client(), "bruno.sso")
-    assert "Chiave API" in home(app.test_client())
+    assert "API key" in home(app.test_client(), "bruno.sso")
+    assert "API key" in home(app.test_client())
 
 
-def test_la_sessione_segue_il_proxy(make):
+def test_session_follows_the_proxy(make):
     app = make(auth_header="X-User")
     c = app.test_client()
     post(c, "/login", "anna.sso", token="chiave-anna")
-    assert "Chiave API" in home(c, "bruno.sso")  # same browser, another person
+    assert "API key" in home(c, "bruno.sso")  # same browser, another person
     post(c, "/login", "bruno.sso", token="chiave-bruno")
     assert inside(home(c, "bruno.sso"), "bruno") and inside(home(c, "anna.sso"), "anna")
-    assert "Chiave API" in home(c)  # signed out of the proxy
+    assert "API key" in home(c)  # signed out of the proxy
 
 
-def test_una_sessione_con_chiave_non_si_abbina_da_sola(make):
+def test_key_session_is_not_linked_by_itself(make):
     app = make(auth_header="X-User")
     c = app.test_client()
     post(c, "/login", token="chiave-anna")
     assert inside(home(c), "anna")
-    assert "Chiave API" in home(c, "bruno.sso")
+    assert "API key" in home(c, "bruno.sso")
 
 
-def test_cambia_utente(make):
+def test_switch_user(make):
     app = make(auth_header="X-User")
     c = app.test_client()
     post(c, "/login", "anna.sso", token="chiave-anna")
     post(c, "/logout", "anna.sso")
-    assert "Chiave API" in home(app.test_client(), "anna.sso")
+    assert "API key" in home(app.test_client(), "anna.sso")
 
 
-def test_rete_non_fidata(make):
+def test_untrusted_network(make):
     app = make(auth_header="X-User", auth_trusted=(ipaddress.ip_network("10.0.0.0/8"),))
     c = app.test_client()
     csrf = re.search('name="csrf" value="([^"]+)"', c.get("/", headers=H("anna.sso"),
@@ -107,20 +107,20 @@ def test_rete_non_fidata(make):
            environ_base={"REMOTE_ADDR": "10.1.1.1"})
     ok = app.test_client().get("/", headers=H("anna.sso"), environ_base={"REMOTE_ADDR": "10.1.1.1"})
     assert inside(ok.get_data(as_text=True), "anna")
-    assert "Chiave API" in home(app.test_client(), "anna.sso")  # from 127.0.0.1
+    assert "API key" in home(app.test_client(), "anna.sso")  # from 127.0.0.1
 
 
-def test_modulo_da_un_altro_sito(make):
+def test_form_from_another_site(make):
     app = make(auth_header="X-User")
     c = app.test_client()
     c.post("/login", data={"token": "chiave-bruno"}, headers=H("anna.sso"))  # without csrf
-    assert "Chiave API" in home(c, "anna.sso")
+    assert "API key" in home(c, "anna.sso")
     post(c, "/login", "anna.sso", token="chiave-anna")
     app.test_client().post("/devices", data={"name": "x", "scope": "all"}, headers=H("anna.sso"))
     assert not app.extensions["abskobo"]["db"].one("SELECT 1 FROM devices")
 
 
-def test_configurazione(monkeypatch):
+def test_configuration(monkeypatch):
     env = {"ABS_URL": "http://a", "PUBLIC_URL": "http://b", "KEPUBIFY": "true"}
     assert Config.from_env(env).auth_header == ""
     c = Config.from_env({**env, "AUTH_PROXY_HEADER": "Remote-User", "AUTH_PROXY_TRUSTED_IPS": "10.0.0.1, 172.18.0.0/16"})

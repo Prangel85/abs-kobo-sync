@@ -37,7 +37,7 @@ class Store:
             return requests.request(request.method, self.url(path), headers=self._headers(headers),
                                     data=request.get_data(), allow_redirects=False, timeout=(4, 20))
         except requests.RequestException as e:
-            log.warning("negozio Kobo non raggiungibile: %s", type(e).__name__)
+            log.warning("Kobo store unreachable: %s", type(e).__name__)
             return None
 
     @staticmethod

@@ -7,9 +7,16 @@ import time
 from flask import Blueprint, current_app, flash, redirect, render_template, request, session, url_for
 
 from .abs import AbsClient, AbsError
+from .i18n import language, t
 from .logs import log
 
 bp = Blueprint("web", __name__)
+NOT_RESPONDING = "Audiobookshelf is not responding. Check that it is running and that ABS_URL is correct."
+
+
+@bp.app_context_processor
+def translations():
+    return {"t": t, "lang": language()}
 
 
 def ext(name):
@@ -66,7 +73,7 @@ def guard():
     # Forms are only valid when submitted from this page.
     if request.method == "POST":
         if not secrets.compare_digest(request.form.get("csrf", ""), session.get("csrf") or "-"):
-            flash("La pagina era scaduta, riprova.")
+            flash(t("This page had expired, please try again."))
             return redirect(url_for("web.home"))
     return None
 
@@ -91,7 +98,9 @@ def home():
     try:
         collections = sorted(ext("library").snapshot(me, max_age=15)["collections"], key=lambda c: c["name"].lower())
     except AbsError as e:
-        error = str(e)
+        log.warning("collections not available: %s", e)
+        error = t("Audiobookshelf no longer accepts your key. Sign out and enter a new one."
+                  if e.status in (401, 403) else NOT_RESPONDING)
     devices = db.all("SELECT * FROM devices WHERE user_id=? ORDER BY id", me["id"])
     for d in devices:
         d["chosen"] = json.loads(d["collections"]) if d["collections"] else None
@@ -99,7 +108,8 @@ def home():
                         "FROM dev_items WHERE device_id=?", d["id"])
         d["here"], d["hidden"] = counts["here"] or 0, counts["hidden"] or 0
         d["endpoint"] = "%s/kobo/%s" % (ext("config").public_url, d["key"])
-        d["when"] = time.strftime("%d/%m/%Y %H:%M", time.localtime(d["last_sync"] / 1000)) if d["last_sync"] else None
+        d["when"] = time.strftime("%d/%m/%Y %H:%M" if language() == "it" else "%Y-%m-%d %H:%M",
+                                  time.localtime(d["last_sync"] / 1000)) if d["last_sync"] else None
     default = {c["id"] for c in collections if c["name"].strip().lower() == "kobo"}
     return render_template("home.html", me=me, devices=devices, collections=collections, default=default,
                            error=error, csrf=session.get("csrf"), sso=proxy_name())
@@ -111,14 +121,13 @@ def login():
     try:
         # A key with line breaks or odd characters is invalid and must not end up in a header.
         if not token or not token.isascii() or not token.isprintable():
-            raise AbsError("chiave non valida", 401)
+            raise AbsError("malformed key", 401)
         me = AbsClient(ext("config").abs_url, token, 15).me()
         if not me.get("id"):
-            raise AbsError("risposta senza utente", 401)
+            raise AbsError("response without a user", 401)
     except AbsError as e:
-        log.warning("accesso rifiutato: %s", e)
-        flash("Audiobookshelf non accetta questa chiave." if e.status in (401, 403) else
-              "Audiobookshelf non risponde. Controlla ABS_URL.")
+        log.warning("sign-in rejected: %s", e)
+        flash(t("Audiobookshelf does not accept this key.") if e.status in (401, 403) else t(NOT_RESPONDING))
         return redirect(url_for("web.home"))
     ext("db").run("INSERT INTO users VALUES(?,?,?) ON CONFLICT(id) DO UPDATE SET name=excluded.name, "
                   "token=excluded.token", me["id"], me.get("username") or "", token)
@@ -146,13 +155,13 @@ def _choice():
 def create():
     chosen = _choice()
     if chosen == []:
-        flash("Scegli almeno una collezione, oppure tutta la libreria.")
+        flash(t("Choose at least one collection, or the whole library."))
         return redirect(url_for("web.home"))
     ext("db").run("INSERT INTO devices(user_id,name,key,collections,shelves) VALUES(?,?,?,?,?)",
                   session["user"], request.form.get("name", "").strip()[:60] or "Kobo",
                   secrets.token_urlsafe(24), None if chosen is None else json.dumps(chosen),
                   int("shelves" in request.form))
-    flash("Kobo creato. Ora copia la riga nel lettore.")
+    flash(t("Kobo added. Now copy the line to the reader."))
     return redirect(url_for("web.home"))
 
 
@@ -162,11 +171,11 @@ def update(device_id):
     if not device:
         return redirect(url_for("web.home"))
     if chosen == []:
-        flash("Scegli almeno una collezione, oppure tutta la libreria.")
+        flash(t("Choose at least one collection, or the whole library."))
         return redirect(url_for("web.home"))
     ext("db").run("UPDATE devices SET collections=?, shelves=? WHERE id=?",
                   None if chosen is None else json.dumps(chosen), int("shelves" in request.form), device_id)
-    flash("Salvato. Le modifiche arrivano al prossimo sync.")
+    flash(t("Saved. Changes will arrive at the next sync."))
     return redirect(url_for("web.home"))
 
 
@@ -174,7 +183,7 @@ def update(device_id):
 def restore(device_id):
     if own_device(device_id):
         ext("db").run("DELETE FROM dev_items WHERE device_id=? AND hidden=1", device_id)
-        flash("I libri tolti torneranno al prossimo sync.")
+        flash(t("The removed books will come back at the next sync."))
     return redirect(url_for("web.home"))
 
 
@@ -182,5 +191,5 @@ def restore(device_id):
 def delete(device_id):
     if own_device(device_id):
         ext("db").delete_device(device_id)
-        flash("Kobo scollegato. Rimetti l'indirizzo originale nel lettore.")
+        flash(t("Kobo unpaired. Put the original address back on the reader."))
     return redirect(url_for("web.home"))

@@ -9,8 +9,7 @@ ABS stays your only library: no Calibre, no second copy of your books to look af
 - **Two-way progress**: position and "finished" status travel from Kobo to ABS and back. The most recent reading wins.
 - **Kobo store**: your purchases and your Kobo account keep working.
 - **Several readers, several users**: every Kobo has its own address, tied to one ABS user.
-
-The web page and the log messages are currently in Italian. This guide gives the labels you need, with a translation.
+- **English and Italian**: the web page follows the language of your browser.
 
 ## How it works
 
@@ -77,7 +76,7 @@ both containers on the same network and remove `ports` from `compose.yaml`. Keep
 ### 4. Pair the Kobo
 
 1. Open `PUBLIC_URL` in a browser and sign in with the API key.
-2. Under *Aggiungi un Kobo* (Add a Kobo) give it a name, choose the collections and press *Aggiungi* (Add).
+2. Under *Add a Kobo* give it a name, choose the collections and press *Add*.
 3. Copy the `api_endpoint=…` line shown on the page.
 4. Connect the Kobo over USB and open `.kobo/Kobo/Kobo eReader.conf`, in a hidden folder. **Make a copy of it first.**
 5. Under `[OneStoreServices]` replace the `api_endpoint` line with the one you copied. There must be only one.
@@ -86,15 +85,15 @@ both containers on the same network and remove `ports` from `compose.yaml`. Keep
 To undo it, set the line back to `api_endpoint=https://storeapi.kobo.com`.
 
 > The address contains the reader's key: anyone who has it can download that reader's books. If you lose the Kobo, press
-> *Scollega* (Unpair) on the web page.
+> *Unpair* on the web page.
 
 ## Everyday use
 
 - **Add a book**: put it in the collection in ABS, then sync.
 - **Remove a book**: take it out of the collection. It disappears from the Kobo at the next sync. If a chosen collection
   is deleted, or ABS cannot reach its files, nothing is removed.
-- **Books deleted on the Kobo** stay in ABS and do not come back until you press *Rimanda i libri tolti dal Kobo*
-  (Send the removed books again).
+- **Books deleted on the Kobo** stay in ABS and do not come back until you press *Send the books removed on the
+  Kobo again*.
 - **Shelves that come from ABS** are managed in ABS: changes made to them on the Kobo are undone.
 - **Items with both audiobook and ebook**: only the ebook part is synced, and "finished" does not affect the audiobook.
 - **If ABS is down**, progress sent by the Kobo is kept and delivered at a later sync.
@@ -130,7 +129,7 @@ By default the page still asks for the ABS API key. To sign in directly as the p
 | `AUTH_PROXY_HEADER` | Header carrying the user name, e.g. `X-authentik-username` or `Remote-User` |
 | `AUTH_PROXY_TRUSTED_IPS` | Optional. Addresses or networks it is accepted from, separated by commas, e.g. `172.18.0.5` |
 
-The API key is then needed only once, to link the proxy's user to the ABS one. *Cambia utente* (Switch user) removes the link.
+The API key is then needed only once, to link the proxy's user to the ABS one. *Switch user* removes the link.
 
 > Whoever can set that header can sign in as anyone. Turn this on only if the page can be reached solely through the proxy
 > (so remove `ports` from `compose.yaml`) **and** the proxy always sets or strips the header. With Traefik's forward auth
@@ -156,8 +155,8 @@ Run `docker compose logs -f` and tap Sync. The log never contains reader keys, b
 |---|---|
 | Nothing new | The Kobo does not reach the container: check the `api_endpoint` line, then DNS and reverse proxy |
 | `-> 401` on every request | Wrong key in `api_endpoint`, or the reader was unpaired. A single `401` is normal |
-| `sync senza i libri di ABS` | ABS cannot be reached, or the API key is no longer valid |
-| `lo store Kobo ha risposto …` | The Kobo store refused the request. ABS books are not affected |
+| `sync without the ABS books` | ABS cannot be reached, or the API key is no longer valid |
+| `the Kobo store answered …` | The Kobo store refused the request. ABS books are not affected |
 | Sync stopped after a firmware update | Check that the `api_endpoint` line is still there |
 
 ## Development
@@ -170,6 +169,8 @@ pytest
 
 `tests/test_e2e.py` only runs with `ABS_TEST_URL` and `ABS_TEST_BOOKS` set. **Use an empty, disposable ABS: it deletes the
 libraries it finds.** The [workflow](.github/workflows/docker.yml) shows how to start one.
+
+To add a language to the web page, add its dictionary to `abskobo/i18n.py`.
 
 To release a version, set it in `abskobo/__init__.py`, commit, and push the matching tag:
 
