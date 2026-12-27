@@ -1,4 +1,4 @@
-"""Configurazione, solo da variabili d'ambiente."""
+"""Configuration, from environment variables only."""
 import ipaddress
 import os
 import re
@@ -23,8 +23,8 @@ class Config:
     timeout: float = 30.0
     kepubify: str = "kepubify"
     port: int = 8484
-    auth_header: str = ""  # intestazione con l'utente messa dal proxy di autenticazione; vuota = spento
-    auth_trusted: tuple = ()  # reti da cui accettarla; vuota = tutte
+    auth_header: str = ""  # header carrying the user name set by the auth proxy; empty = off
+    auth_trusted: tuple = ()  # networks it is accepted from; empty = any
 
     @classmethod
     def from_env(cls, env=os.environ):

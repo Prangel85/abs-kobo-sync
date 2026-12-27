@@ -1,7 +1,7 @@
 [project]
 name = "abs-kobo"
-version = "0.2.0"
-description = "Sincronizza gli ebook di Audiobookshelf con un Kobo, progresso compreso."
+dynamic = ["version"]
+description = "Syncs Audiobookshelf ebooks with a Kobo, reading progress included."
 license = { file = "LICENSE" }
 requires-python = ">=3.11"
 dependencies = ["flask>=3,<4", "lxml>=5,<7", "requests>=2.32,<3", "waitress>=3,<4"]
@@ -15,6 +15,9 @@ build-backend = "setuptools.build_meta"
 
 [tool.setuptools]
 packages = ["abskobo"]
+
+[tool.setuptools.dynamic]
+version = { attr = "abskobo.__version__" }
 
 [tool.setuptools.package-data]
 abskobo = ["templates/*.html"]

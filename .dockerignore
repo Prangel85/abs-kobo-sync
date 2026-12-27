@@ -1,5 +1,7 @@
 .git
+.github
 tests
 **/__pycache__
 .env
+compose*.yaml
 data

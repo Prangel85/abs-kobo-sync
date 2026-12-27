@@ -1,0 +1,72 @@
+name: Docker image
+
+# Every push is tested and built. Pushing a tag such as v1.2.3 also publishes the image,
+# as 1.2.3, 1.2 and latest. Published versions are never removed.
+on:
+  push:
+    branches: [main]
+    tags: ["v*.*.*"]
+  pull_request:
+
+permissions:
+  contents: read
+
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    env:
+      ABS_IMAGE: advplyr/audiobookshelf:3.0.1
+      ABS_TEST_URL: http://localhost:13378
+      ABS_TEST_BOOKS: /tmp/books
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-python@v7
+        with:
+          python-version: "3.12"
+      - name: Check that the tag matches the version in the code
+        if: github.ref_type == 'tag'
+        run: grep -qxF "__version__ = \"${GITHUB_REF_NAME#v}\"" abskobo/__init__.py
+      - name: Build the image and take kepubify from it
+        run: |
+          docker build -t abs-kobo:test .
+          docker run --rm abs-kobo:test cat /usr/local/bin/kepubify > /tmp/kepubify
+          chmod +x /tmp/kepubify
+      - name: Start an empty Audiobookshelf
+        run: |
+          mkdir -p "$ABS_TEST_BOOKS"
+          docker run -d --name abs -p 13378:80 -v "$ABS_TEST_BOOKS:/books" "$ABS_IMAGE"
+          curl -sSf --retry 30 --retry-delay 1 --retry-all-errors "$ABS_TEST_URL/status"
+          curl -sSf "$ABS_TEST_URL/init" -H "Content-Type: application/json" \
+            -d '{"newRoot":{"username":"root","password":"pw123456"}}'
+      - run: pip install -e ".[dev]"
+      - run: KEPUBIFY=/tmp/kepubify pytest
+
+  image:
+    needs: test
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      packages: write
+    steps:
+      - uses: actions/checkout@v7
+      - uses: docker/setup-qemu-action@v4
+      - uses: docker/setup-buildx-action@v4
+      - uses: docker/metadata-action@v6
+        id: meta
+        with:
+          images: ghcr.io/${{ github.repository }}
+          tags: |
+            type=semver,pattern={{version}}
+            type=semver,pattern={{major}}.{{minor}}
+      - uses: docker/login-action@v4
+        if: github.ref_type == 'tag'
+        with:
+          registry: ghcr.io
+          username: ${{ github.actor }}
+          password: ${{ secrets.GITHUB_TOKEN }}
+      - uses: docker/build-push-action@v7
+        with:
+          platforms: linux/amd64,linux/arm64
+          push: ${{ github.ref_type == 'tag' }}
+          tags: ${{ steps.meta.outputs.tags }}
+          labels: ${{ steps.meta.outputs.labels }}

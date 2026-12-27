@@ -1,4 +1,4 @@
-"""Cosa c'è in Audiobookshelf per un utente, e come il progresso passa da una parte all'altra."""
+"""What a user has in Audiobookshelf, and how progress moves between the two sides."""
 import json
 import threading
 import time
@@ -39,9 +39,9 @@ class Library:
         with self._guard:
             return self._locks.setdefault(key, threading.RLock())
 
-    # -- elenco -------------------------------------------------------------------
+    # -- listing ------------------------------------------------------------------
     def snapshot(self, user, max_age=0):
-        """{books, missing, collections}. `missing`: presenti in ABS ma col file non raggiungibile."""
+        """{books, missing, collections}. `missing`: listed in ABS but with an unreachable file."""
         with self._lock("list", user["id"]):
             at, snap = self._cache.get(user["id"], (0, None))
             if snap and time.monotonic() - at < max_age:
@@ -95,13 +95,13 @@ class Library:
 
     # -- Kobo -> ABS ----------------------------------------------------------------
     def kobo_state(self, user, device, book, incoming):
-        """Il Kobo comunica dove è arrivato. Si salva subito; ABS si aggiorna se risponde."""
+        """The Kobo reports where it is. Saved right away; ABS is updated if it answers."""
         with self._lock("state", user["id"], book["id"]):
             status = (incoming.get("StatusInfo") or {}).get("Status")
             bookmark = incoming.get("CurrentBookmark") or {}
             row = self.db.dev_item(device["id"], book["id"]) or {}
             if status not in ("Reading", "Finished") and not row.get("reported"):
-                return  # libro appena arrivato e mai aperto: non è un azzeramento
+                return  # book just delivered and never opened: this is not a reset
             modified = parse_kobo_time(incoming.get("LastModified")) or now_ms()
             state = {"Status": status or "Reading", "CurrentBookmark": bookmark,
                      "Statistics": incoming.get("Statistics"), "first": not row.get("reported")}
@@ -144,8 +144,8 @@ class Library:
 
         changed_in_abs = sig and sig != row["abs_sig"]
         newer_in_abs = changed_in_abs and (current.get("lastUpdate") or 0) > row["modified"] + SKEW_MS
-        # Primo avvio su questo lettore: se si apre alla copertina mentre in ABS si è più avanti,
-        # il lettore non ha ancora ricevuto la posizione. Non va azzerato ABS.
+        # First opening on this reader: if it opens at the cover while ABS is further ahead,
+        # the reader has not received the position yet. ABS must not be reset.
         blank_open = (changed_in_abs and state.get("first") and state["Status"] == "Reading"
                       and (fraction or 0) <= 0.02 and (current.get("ebookProgress") or 0) > 0.03)
         if newer_in_abs or blank_open:
@@ -168,7 +168,7 @@ class Library:
                 if place:
                     payload = {"ebookLocation": place[0], "ebookProgress": place[1]}
                 elif fraction is not None:
-                    # Senza posizione esatta si toglie quella vecchia: ABS riparte dalla percentuale.
+                    # Without an exact position the old one is dropped: ABS falls back to the percentage.
                     payload = {"ebookLocation": None, "ebookProgress": fraction}
             if payload and current and current.get("isFinished") and not book["has_audio"]:
                 payload["isFinished"] = False
@@ -198,7 +198,7 @@ class Library:
         try:
             found = position.kobo_to_abs(original, kepub, location["Source"], location.get("Value"),
                                          bookmark.get("ContentSourceProgressPercent"), body_step)
-        except Exception as e:  # un EPUB malformato non deve fermare il sync
+        except Exception as e:  # a malformed EPUB must not stop the sync
             log.warning("«%s»: posizione non convertibile, uso la percentuale: %r", book["title"], e)
             return None
         if not found:
@@ -211,7 +211,7 @@ class Library:
 
     # -- ABS -> Kobo ----------------------------------------------------------------
     def reading_state(self, user, device, book, progress):
-        """Lo stato di lettura nel formato del Kobo."""
+        """The reading state in the Kobo's format."""
         sig = progress_sig(progress, book["has_audio"])
         row = self.db.one("SELECT * FROM states WHERE user_id=? AND item_id=?", user["id"], book["id"])
         stats = None
@@ -228,7 +228,7 @@ class Library:
             bookmark = {"ProgressPercent": 100 if finished else round(fraction * 100)}
             if not finished:
                 bookmark = self._to_kobo(user, book, progress, device) or bookmark
-                # ABS arriva al 100% già sull'ultima pagina; per il Kobo 100% è un libro finito.
+                # ABS reaches 100% on the last page; to the Kobo 100% means a finished book.
                 bookmark["ProgressPercent"] = min(99, bookmark["ProgressPercent"])
         stamp = ms_to_kobo(when)
         bookmark = {k: v for k, v in bookmark.items() if v is not None}

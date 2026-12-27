@@ -1,4 +1,4 @@
-"""Il passaggio verso il negozio Kobo ufficiale."""
+"""Pass-through to the official Kobo store."""
 import requests
 from flask import Response, redirect, request
 
@@ -15,10 +15,10 @@ class Store:
         self.config = config
 
     def _headers(self, extra=None):
-        # Le intestazioni di Cloudflare e Traefik non vanno inoltrate: il negozio le rifiuterebbe.
+        # Headers added by reverse proxies and CDNs must not be forwarded: the store would reject them.
         headers = {k: v for k, v in request.headers.items()
                    if k.lower() not in _DROP_REQUEST and not k.lower().startswith(("cf-", "x-forwarded-"))}
-        # Cloudflare aggiunge "br", che qui non si sa decomprimere: il Kobo riceverebbe dati illeggibili.
+        # Some CDNs (Cloudflare) add "br", which cannot be decompressed here: the Kobo would get garbage.
         headers = {k: v for k, v in headers.items() if k.lower() != "accept-encoding"
                    and k.lower() not in {e.lower() for e in extra or {}}}
         headers["Accept-Encoding"] = "gzip"
@@ -30,7 +30,7 @@ class Store:
         return self.config.store_url + "/" + path.lstrip("/") + ("?" + query if query else "")
 
     def fetch(self, path, headers=None):
-        """La richiesta corrente girata al negozio. None se spento o non raggiungibile."""
+        """The current request relayed to the store. None if disabled or unreachable."""
         if not self.config.store_proxy:
             return None
         try:

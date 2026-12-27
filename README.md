@@ -1,90 +1,186 @@
-# abs-kobo
+# abs-kobo-sync
 
-Gli ebook di [Audiobookshelf](https://www.audiobookshelf.org/) (ABS) sul Kobo, con il sync normale del lettore.
-ABS resta l'unica libreria: niente Calibre, niente copie da gestire.
+Read your [Audiobookshelf](https://www.audiobookshelf.org/) (ABS) ebooks on a Kobo, using the reader's own Sync button.
+ABS stays your only library: no Calibre, no second copy of your books to look after.
 
-- **Libri**: gli EPUB arrivano convertiti in KEPUB, con copertina, autori e serie.
-- **Scelta**: una o più collezioni di ABS decidono cosa va su ciascun Kobo. Le collezioni diventano scaffali.
-- **Progresso nei due sensi**: posizione e stato «finito» passano da Kobo ad ABS e viceversa. Vince la lettura più recente.
-- **Store Kobo**: acquisti e account ufficiali continuano a funzionare.
-- **Più lettori e più utenti**: ogni Kobo ha un indirizzo suo, legato a un utente di ABS.
+- **Books**: EPUBs are delivered as KEPUB, with cover, authors and series.
+- **You choose what goes where**: pick one or more ABS collections for each Kobo, or the whole library. Collections
+  show up as shelves.
+- **Two-way progress**: position and "finished" status travel from Kobo to ABS and back. The most recent reading wins.
+- **Kobo store**: your purchases and your Kobo account keep working.
+- **Several readers, several users**: every Kobo has its own address, tied to one ABS user.
 
-## Installazione
+The web page and the log messages are currently in Italian. This guide gives the labels you need, with a translation.
 
-1. `cp .env.example .env` e imposta indirizzo di ABS, nome host pubblico e rete Docker di Traefik.
-   ABS deve essere raggiungibile da quella rete.
-2. `docker compose up -d --build`
-3. In Cloudflare crea il record DNS (o la voce del tunnel) per il nome host, come per gli altri servizi.
-4. In ABS crea una collezione, per esempio «Kobo», e una chiave API per il tuo utente
-   (Impostazioni → Chiavi API, da amministratore).
-5. Apri l'indirizzo pubblico, entra con la chiave, aggiungi il Kobo e copia la riga `api_endpoint=…`.
+## How it works
 
-### Sul Kobo
+```
+Kobo  <──sync──>  abs-kobo  <──API──>  Audiobookshelf
+                      │
+                      └──────────────>  Kobo store (optional)
+```
 
-1. Collegalo via USB e apri `.kobo/Kobo/Kobo eReader.conf` (cartella nascosta). **Fanne una copia.**
-2. Sotto `[OneStoreServices]` sostituisci la riga `api_endpoint` con quella copiata. Dev'essercene una sola.
-3. Espelli il Kobo e tocca Sincronizza.
+The Kobo is told to use abs-kobo instead of the Kobo store. abs-kobo answers with your ABS books and adds whatever the
+store returns. It converts books with [kepubify](https://github.com/pgaskin/kepubify), and translates the reading position
+between the Kobo's format and the one used by the ABS web reader.
+The only thing it writes to ABS is the reading progress.
 
-Per tornare indietro: `api_endpoint=https://storeapi.kobo.com`.
+## Requirements
 
-### Cloudflare
+- **Audiobookshelf 2.26 or newer** (API keys are needed), with ebooks in EPUB format and without DRM. Tested with 3.0.1.
+- **Docker** with Compose, on an amd64 or arm64 machine that can reach ABS.
+- **A Kobo** already set up with a Kobo account, and a USB cable to change one line in a file. Tested on a Kobo Aura
+  with firmware 4.38.
+- **An address the Kobo can reach.** To sync away from home you need a domain and a reverse proxy with HTTPS.
 
-Il Kobo non sa superare controlli del browser né pagine di accesso. Per il percorso `/kobo/*`:
+## Installation
 
-- niente Cloudflare Access: se vuoi usarlo, proteggi il resto e lascia `/kobo/*` in Bypass;
-- niente sfide (Bot Fight Mode, «Under Attack», Managed Challenge): se servono altrove, crea una regola WAF di tipo Skip;
-- versione TLS minima 1.2, non 1.3.
+### 1. Start the container
 
-L'indirizzo del Kobo contiene la sua chiave: chi lo ha può scaricare i libri di quel lettore. Se il Kobo va perso, premi Scollega.
+```sh
+mkdir abs-kobo && cd abs-kobo
+curl -fO https://raw.githubusercontent.com/Prangel85/abs-kobo-sync/main/compose.yaml
+curl -f -o .env https://raw.githubusercontent.com/Prangel85/abs-kobo-sync/main/.env.example
+```
 
-## Come si comporta
+Edit `.env`:
 
-- Un libro tolto dalla collezione sparisce dal Kobo al sync successivo. Se una collezione scelta viene eliminata, o i
-  file di ABS non sono raggiungibili, non viene tolto niente.
-- Un libro rimosso dal Kobo resta in ABS e non torna, finché non premi «Rimanda i libri tolti».
-- Gli scaffali che vengono da ABS si modificano in ABS: le modifiche fatte sul Kobo vengono annullate.
-- Se un elemento di ABS ha sia audiolibro sia ebook, si sincronizza solo la parte ebook e «finito» non tocca l'audiolibro.
-- Se ABS è spento, il progresso del Kobo viene conservato e inviato al sync successivo.
-- Le statistiche d'uso del lettore non vengono inoltrate a Kobo.
-
-Limiti: solo EPUB senza DRM (no PDF, MOBI, CBZ, audiolibri). Sottolineature e note restano sul Kobo.
-
-## Impostazioni facoltative
-
-| Variabile | Valore predefinito | |
-|---|---|---|
-| `KOBO_STORE_PROXY` | `true` | `false` esclude del tutto lo store Kobo |
-| `CACHE_MAX_MB` | `4096` | Spazio per i libri convertiti; i meno usati vengono eliminati |
-| `LOG_LEVEL` | `INFO` | `DEBUG` mostra anche copertine e rimandi allo store |
-
-### Proxy di autenticazione
-
-La pagina web può stare dietro authentik, Authelia o simili. **`/kobo/` va escluso dall'autenticazione**: il lettore non
-sa fare il login, e lì l'accesso è protetto dalla chiave contenuta nell'indirizzo.
-
-Di base la pagina chiede comunque la chiave API di ABS. Per entrare direttamente con l'utente del proxy:
-
-| Variabile | |
+| Variable | |
 |---|---|
-| `AUTH_PROXY_HEADER` | Intestazione con il nome utente, p.es. `X-authentik-username` o `Remote-User`. Vuota: spento |
-| `AUTH_PROXY_TRUSTED_IPS` | Facoltativa. Indirizzi o reti da cui accettarla, separati da virgole, p.es. `172.18.0.5` |
+| `ABS_URL` | Address of Audiobookshelf as seen from the container, e.g. `http://192.168.1.10:13378`. Not `localhost`: inside the container that is the container itself |
+| `PUBLIC_URL` | Address the Kobo will use, e.g. `https://kobo.example.com` |
 
-La chiave API serve solo al primo accesso, per abbinare l'utente del proxy a quello di ABS. «Cambia utente» toglie l'abbinamento.
+Then:
 
-> Chi può scrivere quell'intestazione può entrare come chiunque. Accendi l'opzione solo se la pagina si raggiunge
-> unicamente dal proxy **e** il proxy imposta o rimuove sempre l'intestazione. Con il forward auth di Traefik deve
-> comparire in `authResponseHeaders`, altrimenti passerebbe quella inviata dal browser.
+```sh
+docker compose up -d
+docker compose logs -f
+```
 
-Nel volume `data` ci sono le chiavi API di ABS e l'elenco di cosa è su ciascun lettore: includilo nei backup.
+### 2. Make it reachable
 
-## Test
+Point your reverse proxy at port `8484`, using the host name you chose for `PUBLIC_URL`. If the proxy runs in Docker, put
+both containers on the same network and remove `ports` from `compose.yaml`. Keep your own changes in a
+`compose.override.yaml`, which Compose merges automatically and Git ignores.
 
-    pip install -e ".[dev]"        # serve anche kepubify nel PATH, oppure KEPUBIFY=/percorso
-    pytest
+- **Nginx**: sync headers can be larger than its default buffers. Add `proxy_buffer_size 128k;`, `proxy_buffers 4 256k;`
+  and `proxy_busy_buffers_size 256k;`.
+- **Cloudflare and similar services**: the Kobo cannot get past browser checks or sign-in pages. For `/kobo/*` turn off
+  challenges (Bot Fight Mode, Under Attack, Managed Challenge) and access policies, and keep the minimum TLS version at 1.2.
+- **Authentication proxies**: see [below](#authentication-proxy).
 
-`tests/test_e2e.py` parte solo con `ABS_TEST_URL` e `ABS_TEST_BOOKS`. **Usa un ABS vuoto e usa e getta: elimina le librerie che trova.**
+### 3. Prepare Audiobookshelf
 
-## Origine
+1. Create a collection, for instance "Kobo", and add a few books to it.
+2. As an administrator, create an API key in the settings, assigned to the user whose books and progress you want to sync.
 
-Parte da [kobobridge](https://github.com/Rezarys/kobobridge) di Younes Z. (MIT). La conversione è di
-[kepubify](https://github.com/pgaskin/kepubify) (MIT). Progetto indipendente da Audiobookshelf e da Rakuten Kobo.
+### 4. Pair the Kobo
+
+1. Open `PUBLIC_URL` in a browser and sign in with the API key.
+2. Under *Aggiungi un Kobo* (Add a Kobo) give it a name, choose the collections and press *Aggiungi* (Add).
+3. Copy the `api_endpoint=…` line shown on the page.
+4. Connect the Kobo over USB and open `.kobo/Kobo/Kobo eReader.conf`, in a hidden folder. **Make a copy of it first.**
+5. Under `[OneStoreServices]` replace the `api_endpoint` line with the one you copied. There must be only one.
+6. Eject the Kobo and tap Sync.
+
+To undo it, set the line back to `api_endpoint=https://storeapi.kobo.com`.
+
+> The address contains the reader's key: anyone who has it can download that reader's books. If you lose the Kobo, press
+> *Scollega* (Unpair) on the web page.
+
+## Everyday use
+
+- **Add a book**: put it in the collection in ABS, then sync.
+- **Remove a book**: take it out of the collection. It disappears from the Kobo at the next sync. If a chosen collection
+  is deleted, or ABS cannot reach its files, nothing is removed.
+- **Books deleted on the Kobo** stay in ABS and do not come back until you press *Rimanda i libri tolti dal Kobo*
+  (Send the removed books again).
+- **Shelves that come from ABS** are managed in ABS: changes made to them on the Kobo are undone.
+- **Items with both audiobook and ebook**: only the ebook part is synced, and "finished" does not affect the audiobook.
+- **If ABS is down**, progress sent by the Kobo is kept and delivered at a later sync.
+- **Usage statistics** from the reader are not forwarded to Kobo.
+
+Limits: EPUB only (no PDF, MOBI, CBZ or audiobooks). Highlights and notes stay on the Kobo.
+
+## Configuration
+
+Set these in `.env`:
+
+| Variable | Default | |
+|---|---|---|
+| `ABS_URL` | required | Address of Audiobookshelf as seen from the container |
+| `PUBLIC_URL` | required | Address the Kobo uses |
+| `ABS_KOBO_VERSION` | `latest` | Image version |
+| `KOBO_STORE_PROXY` | `true` | `false` leaves the Kobo store out completely |
+| `CACHE_MAX_MB` | `4096` | Space for converted books; the least used are deleted first |
+| `LOG_LEVEL` | `INFO` | `DEBUG` also shows covers and store redirects |
+| `AUTH_PROXY_HEADER` | off | See below |
+| `AUTH_PROXY_TRUSTED_IPS` | any | See below |
+| `TZ` | `UTC` | Time zone of the log |
+
+### Authentication proxy
+
+The web page can sit behind authentik, Authelia or similar. **Leave `/kobo/` out of the authentication**: the reader cannot
+sign in, and there access is protected by the key in the address.
+
+By default the page still asks for the ABS API key. To sign in directly as the proxy's user:
+
+| Variable | |
+|---|---|
+| `AUTH_PROXY_HEADER` | Header carrying the user name, e.g. `X-authentik-username` or `Remote-User` |
+| `AUTH_PROXY_TRUSTED_IPS` | Optional. Addresses or networks it is accepted from, separated by commas, e.g. `172.18.0.5` |
+
+The API key is then needed only once, to link the proxy's user to the ABS one. *Cambia utente* (Switch user) removes the link.
+
+> Whoever can set that header can sign in as anyone. Turn this on only if the page can be reached solely through the proxy
+> (so remove `ports` from `compose.yaml`) **and** the proxy always sets or strips the header. With Traefik's forward auth
+> it must be listed in `authResponseHeaders`, otherwise the one sent by the browser would go through.
+
+## Updates and backups
+
+```sh
+docker compose pull && docker compose up -d
+```
+
+Every release stays available as `ghcr.io/prangel85/abs-kobo-sync:<version>`. To go back to an earlier one, or to stay on
+one, set `ABS_KOBO_VERSION` in `.env`.
+
+The `data` volume holds the ABS API keys and the record of what is on each reader: include it in your backups, and keep
+them private.
+
+## Troubleshooting
+
+Run `docker compose logs -f` and tap Sync. The log never contains reader keys, but it does contain book titles.
+
+| What you see | What it means |
+|---|---|
+| Nothing new | The Kobo does not reach the container: check the `api_endpoint` line, then DNS and reverse proxy |
+| `-> 401` on every request | Wrong key in `api_endpoint`, or the reader was unpaired. A single `401` is normal |
+| `sync senza i libri di ABS` | ABS cannot be reached, or the API key is no longer valid |
+| `lo store Kobo ha risposto …` | The Kobo store refused the request. ABS books are not affected |
+| Sync stopped after a firmware update | Check that the `api_endpoint` line is still there |
+
+## Development
+
+```sh
+docker build -t abs-kobo .
+pip install -e ".[dev]"     # kepubify must be in the PATH, or set KEPUBIFY=/path/to/kepubify
+pytest
+```
+
+`tests/test_e2e.py` only runs with `ABS_TEST_URL` and `ABS_TEST_BOOKS` set. **Use an empty, disposable ABS: it deletes the
+libraries it finds.** The [workflow](.github/workflows/docker.yml) shows how to start one.
+
+To release a version, set it in `abskobo/__init__.py`, commit, and push the matching tag:
+
+```sh
+git tag v1.2.3 && git push origin v1.2.3
+```
+
+GitHub Actions runs the tests and publishes the image as `1.2.3`, `1.2` and `latest`.
+
+## Credits and license
+
+Based on [kobobridge](https://github.com/Rezarys/kobobridge) by Younes Z. (MIT). Conversion by
+[kepubify](https://github.com/pgaskin/kepubify) (MIT). Released under the [MIT license](LICENSE).
+Not affiliated with Audiobookshelf or Rakuten Kobo.

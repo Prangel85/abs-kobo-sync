@@ -1,4 +1,4 @@
-"""Client Audiobookshelf. L'unica scrittura è il progresso di lettura dell'utente."""
+"""Audiobookshelf client. The only thing it ever writes is the user's reading progress."""
 import hashlib
 import json
 import threading
@@ -7,7 +7,7 @@ from datetime import datetime, timezone
 
 import requests
 
-# Stesso spazio di nomi di kobobridge: chi arriva da lì mantiene gli stessi identificativi.
+# Same namespace as kobobridge: anyone migrating from it keeps the same identifiers.
 NAMESPACE = uuid.uuid5(uuid.NAMESPACE_DNS, "kobobridge")
 
 
@@ -53,7 +53,7 @@ class AbsClient:
         return self.json("GET", "/api/me")
 
     def body_step(self, library_id):
-        """Vedi position.Epub: dipende dalla versione di ABS e da un'impostazione della libreria."""
+        """See position.Epub: depends on the ABS version and on a library setting."""
         version = str(self.json("GET", "/status").get("serverVersion") or "")
         if not version.split(".")[0].isdigit() or int(version.split(".")[0]) < 3:
             return 4
@@ -102,7 +102,7 @@ def _fp(*parts):
 
 
 def book_from_item(item):
-    """Riduce un elemento ABS ai soli dati che servono al Kobo. None se non ha un EPUB."""
+    """Reduces an ABS item to the data the Kobo needs. None if it has no EPUB."""
     media = item.get("media") or {}
     ebook = media.get("ebookFile") or {}
     if str(ebook.get("ebookFormat") or "").lower() not in ("epub", "kepub"):
@@ -133,7 +133,7 @@ def book_from_item(item):
 
 
 def progress_sig(progress, has_audio):
-    """Impronta del solo progresso dell'ebook: ascoltare l'audiolibro non deve cambiarla."""
+    """Fingerprint of the ebook progress alone: listening to the audiobook must not change it."""
     if not progress:
         return ""
     location, fraction = progress.get("ebookLocation"), progress.get("ebookProgress") or 0

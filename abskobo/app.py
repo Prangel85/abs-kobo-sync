@@ -21,7 +21,7 @@ def _secret(folder):
 
 
 def create_app(config=None):
-    os.umask(0o077)  # in /data ci sono le chiavi API: solo per questo processo
+    os.umask(0o077)  # /data holds API keys: keep them readable by this process only
     logs.configure()
     config = config or Config.from_env()
     os.makedirs(config.data_dir, exist_ok=True)

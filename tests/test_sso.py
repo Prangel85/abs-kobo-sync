@@ -1,4 +1,4 @@
-"""Accesso tramite proxy di autenticazione, con un ABS finto che conosce due chiavi."""
+"""Sign-in through an auth proxy, with a fake ABS that knows two keys."""
 import ipaddress
 import re
 import shutil
@@ -67,7 +67,7 @@ def test_chiave_solo_la_prima_volta(make):
     c = app.test_client()
     assert "anna.sso" in home(c, "anna.sso") and "Chiave API" in home(c, "anna.sso")
     post(c, "/login", "anna.sso", token="chiave-anna")
-    assert inside(home(app.test_client(), "anna.sso"), "anna")  # altro browser, nessuna chiave
+    assert inside(home(app.test_client(), "anna.sso"), "anna")  # another browser, no key
     assert "Chiave API" in home(app.test_client(), "bruno.sso")
     assert "Chiave API" in home(app.test_client())
 
@@ -76,10 +76,10 @@ def test_la_sessione_segue_il_proxy(make):
     app = make(auth_header="X-User")
     c = app.test_client()
     post(c, "/login", "anna.sso", token="chiave-anna")
-    assert "Chiave API" in home(c, "bruno.sso")  # stesso browser, altra persona
+    assert "Chiave API" in home(c, "bruno.sso")  # same browser, another person
     post(c, "/login", "bruno.sso", token="chiave-bruno")
     assert inside(home(c, "bruno.sso"), "bruno") and inside(home(c, "anna.sso"), "anna")
-    assert "Chiave API" in home(c)  # uscito dal proxy
+    assert "Chiave API" in home(c)  # signed out of the proxy
 
 
 def test_una_sessione_con_chiave_non_si_abbina_da_sola(make):
@@ -107,13 +107,13 @@ def test_rete_non_fidata(make):
            environ_base={"REMOTE_ADDR": "10.1.1.1"})
     ok = app.test_client().get("/", headers=H("anna.sso"), environ_base={"REMOTE_ADDR": "10.1.1.1"})
     assert inside(ok.get_data(as_text=True), "anna")
-    assert "Chiave API" in home(app.test_client(), "anna.sso")  # da 127.0.0.1
+    assert "Chiave API" in home(app.test_client(), "anna.sso")  # from 127.0.0.1
 
 
 def test_modulo_da_un_altro_sito(make):
     app = make(auth_header="X-User")
     c = app.test_client()
-    c.post("/login", data={"token": "chiave-bruno"}, headers=H("anna.sso"))  # senza csrf
+    c.post("/login", data={"token": "chiave-bruno"}, headers=H("anna.sso"))  # without csrf
     assert "Chiave API" in home(c, "anna.sso")
     post(c, "/login", "anna.sso", token="chiave-anna")
     app.test_client().post("/devices", data={"name": "x", "scope": "all"}, headers=H("anna.sso"))

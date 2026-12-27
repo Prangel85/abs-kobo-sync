@@ -58,7 +58,7 @@ def test_cfi_con_id_e_intervallo(pair):
     plain = P.abs_to_kobo(*pair, "epubcfi(/6/4!/4/4/1:0)", 0.1)
     ranged = P.abs_to_kobo(*pair, "epubcfi(/6/4[c1]!/4[cor^]po],/4/1:0,/4/3:5)", 0.1)
     assert plain == ranged
-    assert plain == P.abs_to_kobo(*pair, "epubcfi(/6/4!/6[corpo],/4,/4/3:5)", 0.1)  # forma di ABS 3
+    assert plain == P.abs_to_kobo(*pair, "epubcfi(/6/4!/6[corpo],/4,/4/3:5)", 0.1)  # the ABS 3 form
 
 
 @pytest.mark.parametrize("cfi", [None, "", "boh", "epubcfi(/6/99!/4)", "epubcfi()", 7])

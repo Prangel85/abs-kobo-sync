@@ -1,15 +1,14 @@
 FROM python:3.12-slim
-ARG TARGETARCH=amd64
 ARG KEPUBIFY=v4.0.4
-# kepubify converte gli EPUB nel formato nativo del Kobo. Versione e impronta sono fissate.
+# kepubify converts EPUBs to the Kobo's native format. Version and checksums are pinned.
 RUN python - <<PY
-import hashlib, os, urllib.request
+import hashlib, os, platform, urllib.request
 name, digest = {
-    "amd64": ("64bit", "37d7628d26c5c906f607f24b36f781f306075e7073a6fe7820a751bb60431fc5"),
-    "arm64": ("arm64", "5a15b8f6f6a96216c69330601bca29638cfee50f7bf48712795cff88ae2d03a3"),
-}["$TARGETARCH"]
+    "x86_64": ("64bit", "37d7628d26c5c906f607f24b36f781f306075e7073a6fe7820a751bb60431fc5"),
+    "aarch64": ("arm64", "5a15b8f6f6a96216c69330601bca29638cfee50f7bf48712795cff88ae2d03a3"),
+}[platform.machine()]
 data = urllib.request.urlopen("https://github.com/pgaskin/kepubify/releases/download/$KEPUBIFY/kepubify-linux-" + name).read()
-assert hashlib.sha256(data).hexdigest() == digest, "kepubify: impronta diversa"
+assert hashlib.sha256(data).hexdigest() == digest, "kepubify: checksum mismatch"
 open("/usr/local/bin/kepubify", "wb").write(data)
 os.chmod("/usr/local/bin/kepubify", 0o755)
 PY

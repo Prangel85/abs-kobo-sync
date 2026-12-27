@@ -1,7 +1,7 @@
-"""Prova completa contro un Audiobookshelf vero e vuoto. Vedi README, sezione Test.
+"""Full test against a real, empty Audiobookshelf. See "Development" in the README.
 
-ABS_TEST_URL   indirizzo, con utente root/pw123456 già creato
-ABS_TEST_BOOKS cartella dell'host montata in ABS come /books
+ABS_TEST_URL   its address, with the user root/pw123456 already created
+ABS_TEST_BOOKS host folder mounted in ABS as /books
 """
 import base64
 import json
@@ -48,7 +48,7 @@ class Abs:
 
 
 class Kobo:
-    """Si comporta come il lettore: conserva il token, continua finché glielo dicono."""
+    """Behaves like the reader: keeps the token, goes on for as long as it is told to."""
     def __init__(self, endpoint):
         self.at, self.token, self.books, self.tags, self.states, self.rounds = endpoint, "store.token", {}, {}, {}, 0
 
@@ -59,7 +59,7 @@ class Kobo:
         events = []
         while True:
             r = self.get("/v1/library/sync", headers={"x-kobo-synctoken": self.token,
-                         "User-Agent": "Mozilla/5.0 (Kobo Touch 0379/4.38.23852)"})
+                         "User-Agent": "Mozilla/5.0 (Kobo Touch 0379/4.38.21908)"})
             assert r.status_code == 200, r.text
             self.rounds += 1
             if lose_last:
@@ -192,10 +192,10 @@ def test_03_primo_sync(world):
     k = world.aura
     k.sync()
     assert {m["Title"] for m in k.books.values()} == {"Libro 0", "Libro 1", "Libro 2", "Libro 3", "Acquistato"}
-    assert k.rounds == 2  # due gruppi da 2
+    assert k.rounds == 2  # two batches of 2
     tag, = k.tags.values()
     assert tag["Name"] == "Kobo" and len(tag["Items"]) == 4
-    assert k.sync() == ["NewEntitlement"]  # solo quello del negozio finto, che si ripete
+    assert k.sync() == ["NewEntitlement"]  # only the fake store's own, which repeats
 
 
 def test_04_download_e_copertina(world):
@@ -216,12 +216,12 @@ def test_05_kobo_verso_abs(world):
     k, item = world.aura, world.ids["Libro 0"]
     book = k.by_title("Libro 0")
     k.read(book, "ReadyToRead", 0)
-    assert world.abs.progress(item) is None  # libro mai aperto: ABS non si tocca
+    assert world.abs.progress(item) is None  # book never opened: ABS is left alone
     k.read(book, "Reading", 48, "kobo.12.2")
     p = world.abs.progress(item)
     assert p["ebookLocation"].startswith("epubcfi(/6/6!/6/") and 0.35 < p["ebookProgress"] < 0.6
     assert not p["isFinished"]
-    assert "ChangedReadingState" not in k.sync()  # non rimbalza al lettore che l'ha mandato
+    assert "ChangedReadingState" not in k.sync()  # does not bounce back to the reader that sent it
 
 
 def test_06_abs_verso_kobo(world):
@@ -232,7 +232,7 @@ def test_06_abs_verso_kobo(world):
     assert "ChangedReadingState" in k.sync()
     mark = k.states[k.by_title("Libro 0")]["CurrentBookmark"]
     assert mark["ProgressPercent"] == 80 and mark["Location"]["Source"] == "OEBPS/Text/tre.xhtml"
-    # Il Kobo ripete la posizione ricevuta: tradotta indietro resta nello stesso paragrafo.
+    # The Kobo repeats the position it was given: translated back it stays in the same paragraph.
     k.read(k.by_title("Libro 0"), "Reading", 80, mark["Location"]["Value"], mark["Location"]["Source"])
     assert world.abs.progress(item)["ebookLocation"].startswith("epubcfi(/6/8!/6/20/1:")
     assert cfi != world.abs.progress(item)["ebookLocation"]
@@ -244,7 +244,7 @@ def test_07_vince_il_piu_recente(world):
     k.read(book, "Reading", 40, "kobo.5.1")
     time.sleep(1.1)
     world.abs("PATCH", "/api/me/progress/" + item, json={"ebookLocation": "epubcfi(/6/8!/4/30/1:0)", "ebookProgress": .9})
-    k.read(book, "Reading", 45, "kobo.9.1", at=time.time() - 3600)  # lettura vecchia, arrivata tardi
+    k.read(book, "Reading", 45, "kobo.9.1", at=time.time() - 3600)  # old reading that arrived late
     assert world.abs.progress(item)["ebookProgress"] == .9
     k.sync()
     assert k.states[book]["CurrentBookmark"]["ProgressPercent"] == 90
@@ -282,7 +282,7 @@ def test_10_secondo_kobo(world):
     k.read(k.by_title("Libro 3"), "Reading", 50, "kobo.7.2")
     world.aura.sync()
     mark = world.aura.states[world.aura.by_title("Libro 3")]["CurrentBookmark"]
-    assert mark["Location"]["Value"] == "kobo.7.2"  # fra due Kobo la posizione è identica
+    assert mark["Location"]["Value"] == "kobo.7.2"  # between two Kobos the position is identical
 
 
 def test_11_collezione(world):
@@ -312,7 +312,7 @@ def test_13_risposta_persa_e_reset(world):
     assert "Libro 5" in json.dumps(k.sync(lose_last=True))
     k.sync()
     assert k.by_title("Libro 5")
-    fresh = Kobo(k.at)  # ripristino di fabbrica: nessun token nostro
+    fresh = Kobo(k.at)  # factory reset: no token of ours
     fresh.sync()
     assert {m["Title"] for m in fresh.books.values()} == {"Libro 0", "Libro 1", "Libro 2", "Libro 5", "Acquistato"}
     k.token = fresh.token
@@ -344,8 +344,8 @@ def test_16_negozio(world):
     assert k.rounds == 3 and json.loads(base64.b64decode(k.token))["store"] == "store.new"
     world.mode["status"] = 401
     h = {"x-kobo-synctoken": k.token}
-    assert k.get("/v1/library/sync", headers=h).status_code == 401  # una volta, per rinnovare
-    assert k.get("/v1/library/sync", headers=h).status_code == 200  # poi i libri di ABS passano
+    assert k.get("/v1/library/sync", headers=h).status_code == 401  # once, to renew
+    assert k.get("/v1/library/sync", headers=h).status_code == 200  # then the ABS books go through
     world.mode["status"] = 200
     r = k.get("/v1/products/x?a=1&b=2")
     assert r.status_code == 307 and r.headers["Location"].endswith("/v1/products/x?a=1&b=2")

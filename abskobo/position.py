@@ -1,8 +1,8 @@
-"""Traduce la posizione di lettura fra Kobo e Audiobookshelf.
+"""Translates the reading position between Kobo and Audiobookshelf.
 
-Il Kobo salva "capitolo + numero di span" del KEPUB (kobo.12.3). Audiobookshelf salva un EPUB CFI
-sul file originale. kepubify aggiunge tag ma non tocca il testo, quindi il ponte fra i due è il
-numero di caratteri non bianchi dall'inizio del capitolo: è uguale nei due file.
+The Kobo stores "chapter + span number" of the KEPUB (kobo.12.3). Audiobookshelf stores an EPUB CFI
+on the original file. kepubify adds tags but leaves the text alone, so the bridge between the two is
+the number of non-blank characters from the start of the chapter: it is the same in both files.
 """
 import html
 import posixpath
@@ -61,14 +61,14 @@ def _body(root):
 
 
 def _texts(el):
-    """(elemento padre, indice CFI del nodo di testo, testo) in ordine di lettura."""
+    """(parent element, CFI index of the text node, text) in reading order."""
     yield el, 1, el.text or ""
     for i, child in enumerate(el):
         yield from _texts_iter(child)
         yield el, 2 * i + 3, child.tail or ""
 
 
-def _texts_iter(el):  # la ricorsione segue la profondità del documento, non la sua lunghezza
+def _texts_iter(el):  # recursion follows the depth of the document, not its length
     return _texts(el)
 
 
@@ -83,8 +83,8 @@ def _steps(el, root):
 
 class Epub:
     def __init__(self, path, body_step=4):
-        # Il lettore di ABS 3 aggiunge un <head> di sicurezza a ogni capitolo: nei suoi CFI
-        # il body è /6 e non /4. Chi scrive un CFI deve usare lo stesso conto.
+        # The ABS 3 reader injects a security <head> into every chapter: in its CFIs
+        # the body is /6 rather than /4. CFIs written here have to count the same way.
         self.body_step = body_step
         self.zip = zipfile.ZipFile(path)
         container = etree.fromstring(self.zip.read("META-INF/container.xml"),
@@ -119,7 +119,7 @@ class Epub:
         self.zip.close()
 
     def index_of(self, source):
-        """Il capitolo indicato dal Kobo, e se il percorso era completo o relativo all'OPF."""
+        """The chapter the Kobo points at, and whether its path was full or relative to the OPF."""
         for name in (source, unquote(source or "")):
             name = (name or "").split("#")[0].lstrip("/")
             for i, s in enumerate(self.spine):
@@ -146,7 +146,7 @@ class Epub:
         return sum(_count(t) for _, _, t in _texts(_body(self.doc(index))))
 
     def fraction(self, index, within):
-        """Percentuale sul libro calcolata come fa il lettore di ABS: peso = byte del capitolo."""
+        """Book percentage computed the way the ABS reader does: weight = chapter bytes."""
         total = sum(s["size"] for s in self.spine) or 1
         before = sum(s["size"] for s in self.spine[:index])
         return min(1.0, (before + self.spine[index]["size"] * within) / total)
@@ -160,7 +160,7 @@ class Epub:
             left -= s["size"]
         return len(self.spine) - 1, 1.0
 
-    # -- CFI <-> caratteri ------------------------------------------------------
+    # -- CFI <-> characters -----------------------------------------------------
     def cfi_at(self, index, chars):
         root = self.doc(index)
         seen, last = 0, None
@@ -182,11 +182,11 @@ class Epub:
 
     def _cfi(self, index, steps, offset):
         inner = "".join("/%d" % s for s in [self.body_step] + steps[1:])
-        # Nessuna asserzione [id]: il lettore di ABS salterebbe all'elemento, perdendo la riga.
+        # No [id] assertion: the ABS reader would jump to the element and lose the line.
         return "epubcfi(%s!%s%s)" % (self.spine[index]["cfi"], inner, "" if offset is None else ":%d" % offset)
 
     def chars_at(self, cfi):
-        """(capitolo, caratteri) per un CFI. Di un intervallo si usa l'inizio."""
+        """(chapter, characters) for a CFI. For a range, its start is used."""
         inner = re.fullmatch(r"epubcfi\((.*)\)", cfi.strip(), re.S).group(1)
         inner = re.sub(r"\[(?:\^.|[^\]^])*\]", "", inner)
         parts = inner.split(",")
@@ -199,13 +199,13 @@ class Epub:
         root = self.doc(index)
         body = _body(root)
         node, text_step = root, None
-        if steps and steps[0] >= 4 and steps[0] % 2 == 0:  # /4 o /6: è sempre il body
+        if steps and steps[0] >= 4 and steps[0] % 2 == 0:  # /4 or /6: it is always the body
             node, steps = body, steps[1:]
         for s in steps:
             if s % 2:
                 text_step = s
                 break
-            if s // 2 > len(node):  # oltre l'ultimo figlio: fine dell'elemento
+            if s // 2 > len(node):  # past the last child: end of the element
                 text_step, offset = 2 * len(node) + 1, 1 << 30
                 break
             if s == 0:
@@ -223,7 +223,7 @@ class Epub:
             seen += _count(text)
         return index, seen
 
-    # -- span Kobo <-> caratteri ------------------------------------------------
+    # -- Kobo spans <-> characters ----------------------------------------------
     def spans(self, index):
         ids, starts, seen = [], [], 0
         for parent, step, text in _texts(_body(self.doc(index))):
@@ -235,13 +235,13 @@ class Epub:
 
 
 def kobo_to_abs(original, kepub, source, value, percent_in_chapter=None, body_step=4):
-    """-> (cfi, frazione, stile del percorso). None se la posizione non è riconoscibile."""
+    """-> (cfi, fraction, path style). None if the position cannot be recognised."""
     with Epub(original, body_step) as o, Epub(kepub) as k:
         ki, style = k.index_of(source)
         if ki is None:
             return None
         oi = next((i for i, s in enumerate(o.spine) if s["path"] == k.spine[ki]["path"]), None)
-        if oi is None:  # la copertina che kepubify aggiunge in testa ad alcuni libri
+        if oi is None:  # the cover page kepubify adds in front of some books
             return o.cfi_at(0, 0), 0.0, style
         ids, starts = k.spans(ki)
         length = max(1, o.length(oi))
@@ -255,7 +255,7 @@ def kobo_to_abs(original, kepub, source, value, percent_in_chapter=None, body_st
 
 
 def abs_to_kobo(original, kepub, cfi, fraction, style="full"):
-    """-> bookmark Kobo. Senza un CFI valido si approssima con la percentuale."""
+    """-> Kobo bookmark. Without a valid CFI, the percentage is used as an approximation."""
     with Epub(original) as o, Epub(kepub) as k:
         try:
             oi, chars = o.chars_at(cfi)
@@ -269,9 +269,9 @@ def abs_to_kobo(original, kepub, cfi, fraction, style="full"):
         within = min(1.0, chars / max(1, o.length(oi)))
         total = max(0, min(1, fraction if fraction else o.fraction(oi, within)))
         found = {"ProgressPercent": round(total * 100), "ContentSourceProgressPercent": round(within * 100)}
-        if not ids:  # capitolo che kepubify non ha convertito, p.es. con spazi nel nome del file
+        if not ids:  # chapter kepubify did not convert, e.g. because of spaces in its file name
             return found
-        # Con più span allo stesso punto (immagini, righe vuote) vale l'ultimo: contiene il testo.
+        # With several spans at the same point (images, blank lines) the last one wins: it holds the text.
         span = ids[max(0, bisect_right(starts, chars) - 1)]
         found["Location"] = {"Value": span, "Type": "KoboSpan", "Source": k.source(ki, style)}
         return found

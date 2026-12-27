@@ -1,4 +1,4 @@
-"""Un EPUB piccolo ma con i casi scomodi: entità, emoji, commenti, id, note, capitoli non lineari."""
+"""A small EPUB with the awkward cases: entities, emoji, comments, ids, notes, non-linear chapters."""
 import zipfile
 
 CONTAINER = """<?xml version="1.0"?><container version="1.0" xmlns="urn:oasis:names:tc:opendocument:xmlns:container">

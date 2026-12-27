@@ -1,4 +1,4 @@
-"""Il passaggio verso lo store, senza bisogno di Audiobookshelf."""
+"""Pass-through to the store, no Audiobookshelf needed."""
 import base64
 import gzip
 import json
@@ -12,7 +12,7 @@ from werkzeug.serving import make_server
 from abskobo.app import create_app
 from abskobo.config import Config
 
-# {"AccessToken":"a","RefreshToken":"r"} compresso con brotli
+# {"AccessToken":"a","RefreshToken":"r"} compressed with brotli
 TOKENS = {"AccessToken": "a", "RefreshToken": "r"}
 BROTLI = base64.b64decode("ixKAeyJBY2Nlc3NUb2tlbiI6ImEiLCJSZWZyZXNoVG9rZW4iOiJyIn0D")
 
@@ -48,7 +48,7 @@ def kobo(tmp_path):
 
 
 def test_risposta_leggibile_anche_dietro_cloudflare(kobo):
-    """Cloudflare aggiunge `br` ad Accept-Encoding: il Kobo non l'ha chiesto e non lo sa leggere."""
+    """Cloudflare adds `br` to Accept-Encoding: the Kobo did not ask for it and cannot read it."""
     client, seen, _ = kobo
     r = client.post("/kobo/chiave/v1/auth/refresh", json={}, headers={"Accept-Encoding": "gzip, br"})
     assert r.status_code == 200 and "Content-Encoding" not in r.headers
@@ -70,7 +70,7 @@ def b64(data):
 
 @pytest.fixture
 def strict(tmp_path):
-    """Uno store che, come quello vero, risponde 400 a un token non suo."""
+    """A store that, like the real one, answers 400 to a token that is not its own."""
     seen, fake = [], Flask("store")
 
     @fake.get("/v1/library/sync")
@@ -104,11 +104,11 @@ CWA = {"version": "1-1-0", "data": {"raw_kobo_store_token": "good.cwa", "books_l
 @pytest.mark.parametrize("token,sent", [
     (None, [""]),
     ("good.x", ["good.x"]),
-    (b64(CWA), ["good.cwa"]),                                                     # veniva da Calibre-Web
-    (b64({"version": "1-2-0", "data": {"books_last_created": 1}}), [""]),       # veniva da kobobridge
-    (b64({"app": "abskobo", "device": 1, "seq": 0, "store": None}), [""]),      # nostro, mai visto lo store
-    (b64({"app": "abskobo", "device": 1, "seq": 0, "store": b64(CWA)}), ["good.cwa"]),  # salvato dalla 0.1.1
-    ("scaduto.y", ["scaduto.y", ""]),                                           # rifiutato: riparte da capo
+    (b64(CWA), ["good.cwa"]),                                                     # came from Calibre-Web
+    (b64({"version": "1-2-0", "data": {"books_last_created": 1}}), [""]),       # came from kobobridge
+    (b64({"app": "abskobo", "device": 1, "seq": 0, "store": None}), [""]),      # ours, never seen the store
+    (b64({"app": "abskobo", "device": 1, "seq": 0, "store": b64(CWA)}), ["good.cwa"]),  # saved by 0.1.1
+    ("scaduto.y", ["scaduto.y", ""]),                                           # rejected: start over
 ])
 def test_allo_store_arriva_solo_il_suo_token(strict, token, sent):
     sync_with, seen = strict

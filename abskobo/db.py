@@ -1,4 +1,4 @@
-"""Lo stato del bridge: chi sono gli utenti, quali Kobo hanno, cosa c'è su ciascuno."""
+"""Bridge state: who the users are, which Kobos they have, what is on each one."""
 import json
 import os
 import sqlite3
@@ -34,7 +34,7 @@ class DB:
         self._con.execute("PRAGMA journal_mode=WAL")
         self._con.executescript(SCHEMA)
         if path != ":memory:":
-            os.chmod(path, 0o600)  # contiene le chiavi API di Audiobookshelf
+            os.chmod(path, 0o600)  # holds the Audiobookshelf API keys
 
     def all(self, sql, *args):
         with self._lock:
@@ -59,7 +59,7 @@ class DB:
                 raise
             self._con.execute("COMMIT")
 
-    # -- righe dispositivo/libro ------------------------------------------------
+    # -- device/book rows -------------------------------------------------------
     def dev_items(self, device_id):
         return {r["item_id"]: r for r in self.all("SELECT * FROM dev_items WHERE device_id=?", device_id)}
 
@@ -76,9 +76,9 @@ class DB:
                 self.run("UPDATE dev_items SET " + cols + " WHERE device_id=? AND item_id=?",
                          *fields.values(), device_id, item_id)
 
-    # -- conferma di quanto spedito ---------------------------------------------
+    # -- confirming what was sent -----------------------------------------------
     def commit_pending(self, device_id):
-        """Il lettore ha ricevuto l'ultima risposta: quello che conteneva ora è sul lettore."""
+        """The reader received the last response: what it contained is now on the reader."""
         with self.tx():
             row = self.one("SELECT pending FROM devices WHERE id=?", device_id)
             for op in json.loads((row or {}).get("pending") or "[]"):
@@ -93,7 +93,7 @@ class DB:
             self.run("UPDATE devices SET pending=NULL WHERE id=?", device_id)
 
     def reset_device(self, device_id):
-        """Il lettore è ripartito da zero: tutto va rispedito, ma si ricorda cosa aveva."""
+        """The reader started from scratch: send everything again, but remember what it had."""
         with self.tx():
             self.run("UPDATE dev_items SET file_fp='',meta_fp='',state_sig='' WHERE device_id=?", device_id)
             self.run("DELETE FROM dev_tags WHERE device_id=?", device_id)

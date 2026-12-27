@@ -1,4 +1,4 @@
-"""La pagina per collegare i Kobo. Si entra con la chiave API di Audiobookshelf."""
+"""The page for pairing Kobos. Sign in with an Audiobookshelf API key."""
 import ipaddress
 import json
 import secrets
@@ -25,7 +25,7 @@ def own_device(device_id):
 
 
 def proxy_name():
-    """L'utente già riconosciuto dal proxy di autenticazione, se l'opzione è accesa."""
+    """The user already identified by the auth proxy, if the option is on."""
     config = ext("config")
     if not config.auth_header:
         return ""
@@ -46,7 +46,7 @@ def open_session(user_id, name=""):
 
 
 def follow_proxy():
-    """Tiene la sessione allineata a chi dice di essere il proxy: mai quella di un altro."""
+    """Keeps the session in line with who the proxy says it is: never someone else's."""
     name = proxy_name()
     if "user" in session and session.get("sso", "") != name:
         session.clear()
@@ -63,7 +63,7 @@ def guard():
     follow_proxy()
     if request.endpoint not in ("web.home", "web.login") and not user():
         return redirect(url_for("web.home"))
-    # I moduli valgono solo se partono da questa pagina.
+    # Forms are only valid when submitted from this page.
     if request.method == "POST":
         if not secrets.compare_digest(request.form.get("csrf", ""), session.get("csrf") or "-"):
             flash("La pagina era scaduta, riprova.")
@@ -109,7 +109,7 @@ def home():
 def login():
     token = request.form.get("token", "").strip()
     try:
-        # Una chiave con a capo o caratteri strani non è valida e non va messa in un'intestazione.
+        # A key with line breaks or odd characters is invalid and must not end up in a header.
         if not token or not token.isascii() or not token.isprintable():
             raise AbsError("chiave non valida", 401)
         me = AbsClient(ext("config").abs_url, token, 15).me()
@@ -131,14 +131,14 @@ def login():
 
 @bp.post("/logout")
 def logout():
-    if proxy_name():  # uscire dal proxy tocca al proxy: qui si toglie l'abbinamento
+    if proxy_name():  # signing out of the proxy is up to the proxy: this only removes the link
         ext("db").run("DELETE FROM sso WHERE name=?", proxy_name())
     session.clear()
     return redirect(url_for("web.home"))
 
 
 def _choice():
-    """None = tutta la libreria; altrimenti l'elenco delle collezioni."""
+    """None = the whole library; otherwise the list of collections."""
     return None if request.form.get("scope") == "all" else request.form.getlist("collection")
 
 

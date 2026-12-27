@@ -1,34 +1,25 @@
 services:
   abs-kobo:
-    build: .
-    image: abs-kobo:0.2.0
+    image: ghcr.io/prangel85/abs-kobo-sync:${ABS_KOBO_VERSION:-latest}
     container_name: abs-kobo
     restart: unless-stopped
     environment:
-      # Indirizzo di Audiobookshelf visto da questo container
-      ABS_URL: ${ABS_URL:?manca in .env}
-      # Indirizzo pubblico, quello che userà il Kobo
-      PUBLIC_URL: https://${KOBO_HOST:?manca in .env}
-      # Facoltativo, vedi README: accesso con un proxy di autenticazione
+      # Audiobookshelf, as seen from this container
+      ABS_URL: ${ABS_URL:?set it in .env}
+      # The address the Kobo will use to reach this container
+      PUBLIC_URL: ${PUBLIC_URL:?set it in .env}
+      # Optional, see the README
+      KOBO_STORE_PROXY: ${KOBO_STORE_PROXY:-true}
+      CACHE_MAX_MB: ${CACHE_MAX_MB:-4096}
+      LOG_LEVEL: ${LOG_LEVEL:-INFO}
       AUTH_PROXY_HEADER: ${AUTH_PROXY_HEADER:-}
       AUTH_PROXY_TRUSTED_IPS: ${AUTH_PROXY_TRUSTED_IPS:-}
-      TZ: Europe/Rome
+      TZ: ${TZ:-UTC}
+    ports:
+      - "8484:8484"
     volumes:
       - data:/data
-    networks: [traefik]
     security_opt: ["no-new-privileges:true"]
-    labels:
-      traefik.enable: "true"
-      traefik.docker.network: ${TRAEFIK_NETWORK:?manca in .env}
-      # HTTPS lo gestisce Cloudflare: qui basta l'entrypoint "web"
-      traefik.http.routers.abs-kobo.rule: Host(`${KOBO_HOST}`)
-      traefik.http.routers.abs-kobo.entrypoints: web
-      traefik.http.services.abs-kobo.loadbalancer.server.port: "8484"
 
 volumes:
   data:
-
-networks:
-  traefik:
-    name: ${TRAEFIK_NETWORK}
-    external: true

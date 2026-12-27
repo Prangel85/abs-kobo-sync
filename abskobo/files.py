@@ -1,4 +1,4 @@
-"""Scarica gli EPUB da Audiobookshelf, li converte in KEPUB e li tiene in cache."""
+"""Downloads EPUBs from Audiobookshelf, converts them to KEPUB and caches them."""
 import os
 import queue
 import shutil
@@ -14,7 +14,7 @@ class Files:
     def __init__(self, folder, kepubify, max_mb):
         self.folder, self.kepubify, self.max_bytes = folder, kepubify, max_mb * 1024 * 1024
         os.makedirs(folder, exist_ok=True)
-        for name in os.listdir(folder):  # resti di una conversione interrotta
+        for name in os.listdir(folder):  # leftovers of an interrupted conversion
             if name.startswith("tmp"):
                 shutil.rmtree(os.path.join(folder, name), ignore_errors=True)
         self._locks, self._guard = {}, threading.Lock()
@@ -35,7 +35,7 @@ class Files:
         return os.path.join(path, "original.epub"), os.path.join(path, "book.kepub.epub")
 
     def get(self, book, client):
-        """-> (originale, kepub). Una sola conversione per libro anche con richieste insieme."""
+        """-> (original, kepub). One conversion per book, even with concurrent requests."""
         with self._guard:
             lock = self._locks.setdefault(self._dir(book), threading.Lock())
         with lock:
@@ -91,7 +91,7 @@ class Files:
             shutil.rmtree(path, ignore_errors=True)
             total -= size
 
-    # -- conversione anticipata, così il download parte subito --------------------
+    # -- converting ahead of time, so that downloads start at once ----------------
     def warm(self, book, client):
         with self._guard:
             if self._dir(book) in self._queued or os.path.isdir(self._dir(book)):

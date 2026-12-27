@@ -1,4 +1,4 @@
-"""Il protocollo di sincronizzazione del Kobo, sotto /kobo/<chiave del dispositivo>/."""
+"""The Kobo sync protocol, under /kobo/<device key>/."""
 import base64
 import json
 import os
@@ -48,7 +48,7 @@ def _authenticate():
 
 @bp.after_request
 def _private(response):
-    # Le copertine finiscono in .jpg: senza questo Cloudflare le terrebbe nella cache pubblica.
+    # Covers end in .jpg: without this a CDN would keep them in its public cache.
     response.headers["Cache-Control"] = "private, no-transform, max-age=%d" % (
         86400 if request.path.endswith("image.jpg") and response.status_code == 200 else 0)
     return response
@@ -59,7 +59,7 @@ def prefix():
 
 
 def own_book(book_uuid):
-    """Il libro, se è uno di quelli dati a questo lettore. Altrimenti è del negozio."""
+    """The book, if it is one of those given to this reader. Otherwise it belongs to the store."""
     if not re.fullmatch(UUID, book_uuid or ""):
         return None
     book = ext("library").book_by_uuid(book_uuid)
@@ -68,11 +68,11 @@ def own_book(book_uuid):
     db, device_id = ext("db"), g.device["id"]
     pending = json.loads((db.one("SELECT pending FROM devices WHERE id=?", device_id) or {}).get("pending") or "[]")
     if any(op[0] == "put" and op[1] == book["id"] for op in pending):
-        db.commit_pending(device_id)  # chiede un libro dell'ultima risposta: quindi l'ha ricevuta
+        db.commit_pending(device_id)  # it asks for a book from the last response: so it did receive it
     return book if db.dev_item(device_id, book["id"]) else None
 
 
-# -- descrizione dei libri ---------------------------------------------------------
+# -- book descriptions -------------------------------------------------------------
 def metadata(book):
     cached = ext("files").cached(book)
     published = re.match(r"\d{4}(-\d{2}-\d{2})?", book["published"])
@@ -122,7 +122,7 @@ def item(kind, book, state=None, removed=False):
     return {kind: body}
 
 
-# -- sincronizzazione ----------------------------------------------------------------
+# -- synchronisation -----------------------------------------------------------------
 def _decode(raw):
     try:
         data = json.loads(base64.b64decode(raw + "=" * (-len(raw) % 4), validate=True))
@@ -132,10 +132,10 @@ def _decode(raw):
 
 
 def store_token(raw):
-    """Il token dello store contenuto in `raw`, o "" se non c'è.
+    """The store's token found inside `raw`, or "" if there is none.
 
-    Quello vero è fatto di due blocchi separati da un punto. Un Kobo che prima usava Calibre-Web
-    (o simili) ne ha uno che lo avvolge: allo store va dato solo il suo, altrimenti risponde 400.
+    The real one is made of two blocks separated by a dot. A Kobo that used Calibre-Web (or the
+    like) has one that wraps it: the store must only get its own, otherwise it answers 400.
     """
     if not isinstance(raw, str):
         return ""
@@ -147,7 +147,7 @@ def store_token(raw):
 
 
 def read_token(raw):
-    """Il nostro token avvolge quello del negozio, così il Kobo ne conserva uno solo."""
+    """Our token wraps the store's, so that the Kobo only keeps one."""
     data = _decode(raw)
     if data.get("app") == "abskobo":
         return dict(data, store=store_token(data.get("store")))
@@ -160,18 +160,18 @@ def write_token(device_id, seq, store, more):
 
 
 def wanted_books(device, snap):
-    """(libri da avere, collezioni da mostrare, si può rimuovere?)"""
+    """(books it should have, collections to show, may books be removed?)"""
     chosen = json.loads(device["collections"]) if device["collections"] else None
     if chosen is None:
         return dict(snap["books"]), snap["collections"], True
     shelves = [c for c in snap["collections"] if c["id"] in chosen]
     ids = {i for c in shelves for i in c["items"]}
-    # Se una collezione scelta è sparita non si toglie nulla: meglio un libro in più che il lettore vuoto.
+    # If a chosen collection is gone nothing is removed: better one book too many than an empty reader.
     return {i: b for i, b in snap["books"].items() if i in ids}, shelves, len(shelves) == len(chosen)
 
 
 def local_changes(device, user, continuing):
-    """-> (elementi per il Kobo, operazioni da confermare, ce n'è ancora?)"""
+    """-> (entries for the Kobo, operations to confirm, is there more?)"""
     library, db, config = ext("library"), ext("db"), ext("config")
     library.push_dirty(user)
     snap = library.snapshot(user, max_age=120 if continuing else 0)
@@ -204,15 +204,15 @@ def local_changes(device, user, continuing):
         if full():
             return out, ops, True
         if new:
-            if row["file_fp"]:  # file sostituito: il Kobo lo riscarica solo se prima sparisce
+            if row["file_fp"]:  # replaced file: the Kobo only downloads it again if it disappears first
                 out.append(item("ChangedEntitlement", book, removed=True))
             out.append(item("NewEntitlement", book, library.reading_state(user, device, book, mine)))
-            if len(wanted) <= 200:  # con una libreria intera si converte solo ciò che si scarica
+            if len(wanted) <= 200:  # with a whole library, only convert what actually gets downloaded
                 library.files.warm(book, library.client(user))
         elif row["meta_fp"] != book["meta_fp"]:
             out.append(item("ChangedEntitlement", book))
         if row["state_sig"] != sig:
-            # Per i libri già presenti il Kobo accetta il progresso solo come voce a sé.
+            # For books it already has, the Kobo only accepts progress as a separate entry.
             state = library.reading_state(user, device, book, mine)
             out.append({"ChangedReadingState": {"ReadingState": state}})
         ops.append(["put", book["id"], {"file_fp": book["file_fp"], "meta_fp": book["meta_fp"], "state_sig": sig}])
@@ -253,7 +253,7 @@ def _sync():
     if token["device"] == device_id and token["seq"] == seq:
         db.commit_pending(device_id)
     elif token["device"] == device_id and token["seq"] == seq - 1:
-        db.run("UPDATE devices SET pending=NULL WHERE id=?", device_id)  # risposta persa: si rifà
+        db.run("UPDATE devices SET pending=NULL WHERE id=?", device_id)  # response lost: build it again
     else:
         db.reset_device(device_id)
     device = db.one("SELECT * FROM devices WHERE id=?", device_id)
@@ -271,8 +271,8 @@ def _sync():
             kobo_token = ""
             r = ext("store").fetch("v1/library/sync", {SYNC_HEADER: kobo_token})
         if r is not None and r.status_code == 401 and time.monotonic() - _last_401.get(device_id, -1e9) > 120:
-            # Credenziali del negozio scadute: il Kobo le rinnova e riprova da solo. Una volta sola,
-            # così un problema con il negozio non blocca i libri di ABS.
+            # Store credentials expired: the Kobo renews them and retries by itself. Only once,
+            # so that trouble with the store never blocks the ABS books.
             _last_401[device_id] = time.monotonic()
             return Response(r.content, 401, ext("store").headers_of(r))
         if r is not None and r.status_code == 200:
@@ -339,17 +339,17 @@ def auth(kind):
             usable = r.status_code != 200 or bool(r.json().get("AccessToken"))
         except (ValueError, AttributeError):
             usable = False
-        if not usable:  # si descrive la risposta senza scriverne il contenuto: può avere credenziali
+        if not usable:  # describe the response without logging its body: it may hold credentials
             log.warning("auth/%s: lo store ha risposto 200 ma senza token (%s, %d byte)", kind,
                         r.headers.get("Content-Type"), len(r.content))
         return Response(r.content, r.status_code, ext("store").headers_of(r))
-    # Negozio spento o irraggiungibile: basta un token qualunque perché il sync prosegua.
+    # Store disabled or unreachable: any token will do for the sync to go on.
     body = request.get_json(silent=True) or {}
     return jsonify({"AccessToken": secrets.token_urlsafe(24), "RefreshToken": secrets.token_urlsafe(24),
                     "TokenType": "Bearer", "TrackingId": str(uuid.uuid4()), "UserKey": body.get("UserKey", "")})
 
 
-# -- singoli libri ---------------------------------------------------------------------
+# -- single books ----------------------------------------------------------------------
 @bp.get("/v1/library/<book_uuid>/metadata")
 def book_metadata(book_uuid):
     book = own_book(book_uuid)
@@ -410,7 +410,7 @@ def cover(image_id, width, height, grey, quality=None):
         if not ext("config").store_proxy:
             return "", 404
         return redirect("%s/%s/%s/%s/false/image.jpg" % (COVER_CDN, image_id, width, height), 307)
-    # Poche larghezze fisse: ABS ridimensiona una volta sola e poi usa la sua cache.
+    # A few fixed widths: ABS resizes once and then serves from its cache.
     size = next((w for w in (360, 720, 1080) if width.isdigit() and int(width) <= w), 1080)
     try:
         r = ext("library").client(g.user).cover(book["id"], size)
@@ -419,14 +419,14 @@ def cover(image_id, width, height, grey, quality=None):
     return Response(r.content, content_type=r.headers.get("Content-Type", "image/jpeg"))
 
 
-# -- scaffali modificati dal lettore ------------------------------------------------------
+# -- shelves edited on the reader ---------------------------------------------------------
 @bp.route("/v1/library/tags", methods=["POST"])
 def tag_create():
     body = request.get_json(silent=True) or {}
     items = [i.get("RevisionId") for i in body.get("Items") or [] if isinstance(i, dict)]
     if not any(own_book(i) for i in items):
         return passthrough("v1/library/tags")
-    return jsonify(str(uuid.uuid4())), 201  # scaffale misto creato sul Kobo: resta sul Kobo
+    return jsonify(str(uuid.uuid4())), 201  # mixed shelf created on the Kobo: it stays on the Kobo
 
 
 @bp.route("/v1/library/tags/<tag_id>", methods=["PUT", "DELETE"])
@@ -435,16 +435,16 @@ def tag_create():
 def tag_change(tag_id):
     db = ext("db")
     if db.one("SELECT 1 FROM dev_tags WHERE device_id=? AND tag_id=?", g.device["id"], tag_id):
-        # Le collezioni si gestiscono in ABS: al prossimo sync lo scaffale torna come là.
+        # Collections are managed in ABS: the next sync puts the shelf back as it is there.
         db.run("UPDATE dev_tags SET hash='' WHERE device_id=? AND tag_id=?", g.device["id"], tag_id)
         return "", 200 if request.method in ("PUT", "DELETE") else 201
     return passthrough(request.path.split("/", 3)[3])
 
 
-# -- tutto il resto -------------------------------------------------------------------------
+# -- everything else ------------------------------------------------------------------------
 @bp.post("/v1/analytics/event")
 def analytics():
-    """Le statistiche d'uso non lasciano casa: contengono anche i libri di ABS."""
+    """Usage statistics never leave the house: they include the ABS books too."""
     events = (request.get_json(silent=True) or {}).get("Events") or []
     return jsonify({"Result": "Success", "AcceptedEvents": [e["Id"] for e in events if isinstance(e, dict) and e.get("Id")],
                     "RejectedEvents": {}})
@@ -454,5 +454,5 @@ def analytics():
 @bp.route("/<path:path>", methods=["GET", "POST", "PUT", "DELETE", "PATCH"])
 def passthrough(path):
     if any(own_book(u) for u in re.findall(UUID, path)):
-        return jsonify({})  # il negozio non conosce i nostri libri
+        return jsonify({})  # the store knows nothing about our books
     return ext("store").forward(path) or jsonify({})

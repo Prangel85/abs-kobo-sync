@@ -23,6 +23,6 @@
 <div class="row">{% if d.hidden %}<form method="post" action="/devices/{{ d.id }}/restore"><input type="hidden" name="csrf" value="{{ csrf }}"><button class="quiet">Rimanda i libri tolti dal Kobo ({{ d.hidden }})</button></form>{% endif %}</div>
 <details><summary>Scollega</summary><form method="post" action="/devices/{{ d.id }}/delete"><input type="hidden" name="csrf" value="{{ csrf }}"><p class="soft">L'indirizzo smette subito di funzionare. I libri in Audiobookshelf non cambiano.</p><button class="quiet">Scollega questo Kobo</button></form></details></section>{% endfor %}
 <section><h2>Aggiungi un Kobo</h2><form method="post" action="/devices"><input type="hidden" name="csrf" value="{{ csrf }}">
-<label for="name">Nome</label><input id="name" type="text" name="name" placeholder="Kobo Aura" maxlength="60">
+<label for="name">Nome</label><input id="name" type="text" name="name" placeholder="Kobo" maxlength="60">
 {{ choice('new', default, true) }}<div class="row"><button>Aggiungi</button></div></form></section>
 {% endblock %}
