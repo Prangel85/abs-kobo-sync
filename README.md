@@ -90,7 +90,7 @@ both containers on the same network and remove `ports` from `compose.yaml`. Keep
 To undo it, set the line back to `api_endpoint=https://storeapi.kobo.com`.
 
 > The address contains the reader's key: anyone who has it can download that reader's books. If you lose the Kobo, press
-> *Unpair* on the web page.
+> *Unpair this Kobo* on the web page.
 
 ## Everyday use
 
@@ -114,7 +114,7 @@ Audiobookshelf is still needed: it is how you sign in to the web page. To add Ko
    run `docker compose up -d`. If your `compose.yaml` is older than version 0.4.0, add the `KOMGA_URL` line to it first.
 2. In Komga, create an API key in your account settings. The user must be allowed to download files and read pages.
 3. Paste the key in the *Komga* section of the abs-kobo web page.
-4. Under *What to sync* of each Kobo, choose read lists, collections or whole libraries.
+4. Press *Change what to sync* on each Kobo and choose read lists, collections or whole libraries.
 
 Good to know:
 
@@ -208,7 +208,7 @@ Run `docker compose logs -f` and tap Sync. The log never contains reader keys, b
 ### Firmware 6 and newer
 
 Firmware 6 is [reported](https://github.com/janeczku/calibre-web/issues/3776) to stop syncing when a server redirects it to
-the Kobo store. On the web page, under *Compatibility*, each Kobo has an option that makes abs-kobo fetch the store's
+the Kobo store. On the web page, under *Kobo settings*, each Kobo has an option that makes abs-kobo fetch the store's
 answers itself. It is off by default, because firmware 4 does not need it.
 
 This option follows a fix that other projects report working on firmware 6, but it has not been tried here on a real
