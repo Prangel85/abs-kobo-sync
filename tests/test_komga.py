@@ -166,6 +166,19 @@ def test_komga_down_removes_nothing_and_loses_nothing(komga):
     assert progress(komga.books["Volume 2"])["page"] == 3
 
 
+def test_refused_key_removes_nothing_and_loses_nothing(komga):
+    """Komga may answer 401 for a while, then accept the same key again."""
+    k, before = komga.kobo, titles(komga.kobo)
+    komga.db.run("UPDATE komga SET key='wrong'")
+    k.read(k.by_title("Serie Uno - Volume 2"), "Reading", 50, span=" ", source="pages/0004.xhtml")
+    k.sync()
+    assert titles(k) == before and len(k.tags) == 3
+    assert "Komga refused your key. Try again" in komga.web.get(komga.config.public_url + "/").text
+    komga.db.run("UPDATE komga SET key=?", KEY)
+    k.sync()
+    assert titles(k) == before and progress(komga.books["Volume 2"])["page"] == 4
+
+
 def test_deleted_list_removes_nothing_but_unticking_does(komga):
     k, before = komga.kobo, titles(komga.kobo)
     call("DELETE", "/readlists/" + komga.mixed)

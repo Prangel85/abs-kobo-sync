@@ -60,8 +60,10 @@ IT = {
     "Komga API key": "Chiave API di Komga",
     "Connect": "Collega",
     "Komga does not accept this key.": "Komga non accetta questa chiave.",
-    "Komga no longer accepts your key. Disconnect it and enter a new one.":
-        "Komga non accetta più la tua chiave. Scollegalo e inseriscine una nuova.",
+    "Komga refused your key. Try again in a few minutes: your choices and books are safe. Only if it "
+    "goes on, disconnect Komga, enter a new key and choose the lists again.":
+        "Komga ha rifiutato la tua chiave. Riprova tra qualche minuto: le tue scelte e i tuoi libri sono al "
+        "sicuro. Solo se continua, scollega Komga, inserisci una nuova chiave e scegli di nuovo gli elenchi.",
     "Komga is not responding. Check that it is running and that KOMGA_URL is correct.":
         "Komga non risponde. Controlla che sia acceso e che KOMGA_URL sia corretto.",
     "Komga connected. Now choose what to sync for each Kobo.":

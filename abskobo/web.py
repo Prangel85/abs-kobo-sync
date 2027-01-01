@@ -120,7 +120,8 @@ def home():
             boxes = [dict(c, id=i) for i, c in client.containers().items()]
         except AbsError as e:
             log.warning("Komga lists not available: %s", e)
-            error = error or t("Komga no longer accepts your key. Disconnect it and enter a new one."
+            error = error or t("Komga refused your key. Try again in a few minutes: your choices and books are safe. Only if it "
+                               "goes on, disconnect Komga, enter a new key and choose the lists again."
                                if e.status in (401, 403) else KOMGA_NOT_RESPONDING)
     order = {"readlist": 0, "collection": 1, "library": 2}
     boxes.sort(key=lambda c: (order[c["kind"]], c["name"].lower()))
