@@ -128,3 +128,12 @@ def test_configuration(monkeypatch):
     for bad in ({"AUTH_PROXY_HEADER": "a b"}, {"AUTH_PROXY_TRUSTED_IPS": "traefik"}):
         with pytest.raises(SystemExit):
             Config.from_env({**env, **bad})
+
+
+def test_add_form_is_tucked_away_after_the_first_kobo(make):
+    c = make().test_client()
+    post(c, "/login", token="chiave-anna")
+    assert '<details class="add">' not in home(c) and "Add a Kobo</h2>" in home(c)
+    post(c, "/devices", scope="all", name="K")
+    page = home(c)
+    assert '<details class="add"><summary>Add a Kobo</summary>' in page and 'action="/devices"' in page

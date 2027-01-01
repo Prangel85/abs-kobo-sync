@@ -128,11 +128,11 @@ IT = {
         "C'è un solo cookie tecnico, «abskobo». Ti mantiene collegato fino a 30 giorni e protegge i moduli. È "
         "strettamente necessario e non ti traccia, quindi non serve il consenso. Niente viene caricato da altri siti.",
     "How long, and how to delete it": "Per quanto tempo, e come eliminarli",
-    "Data stays until you delete it. “Unpair” deletes what is known about one Kobo. “Delete my data”, at the bottom of "
-    "the main page, deletes everything stored here about you. Logs and backups are kept for as long as whoever runs "
+    "Data stays until you delete it. “Unpair” deletes what is known about one Kobo. “Delete my data”, on the "
+    "main page, deletes everything stored here about you. Logs and backups are kept for as long as whoever runs "
     "this server decides.":
-        "I dati restano finché non li elimini. «Scollega» elimina ciò che riguarda un Kobo. «Elimina i miei dati», in "
-        "fondo alla pagina principale, elimina tutto ciò che è salvato qui su di te. Log e backup restano per il tempo "
+        "I dati restano finché non li elimini. «Scollega» elimina ciò che riguarda un Kobo. «Elimina i miei dati», "
+        "nella pagina principale, elimina tutto ciò che è salvato qui su di te. Log e backup restano per il tempo "
         "deciso da chi gestisce il server.",
     "You can ask whoever runs this server to see, correct or delete your data. In the European Union you can also "
     "complain to your data protection authority.":
