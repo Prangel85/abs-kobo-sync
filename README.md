@@ -1,3 +1,5 @@
+<img src="abskobo/static/logo.svg" alt="" width="96" height="96">
+
 # abs-kobo-sync
 
 Read your [Audiobookshelf](https://www.audiobookshelf.org/) (ABS) ebooks on a Kobo, using the reader's own Sync button.
@@ -140,6 +142,7 @@ Set these in `.env`:
 | `LOG_LEVEL` | `INFO` | `DEBUG` also shows covers and store redirects |
 | `AUTH_PROXY_HEADER` | off | See below |
 | `AUTH_PROXY_TRUSTED_IPS` | any | See below |
+| `PRIVACY_CONTACT` | none | Who to contact about personal data, shown on the privacy page |
 | `TZ` | `UTC` | Time zone of the log |
 
 ### Authentication proxy
@@ -171,6 +174,22 @@ one, set `ABS_KOBO_VERSION` in `.env`.
 
 The `data` volume holds the ABS and Komga API keys and the record of what is on each reader: include it in your backups, and keep
 them private.
+
+## Privacy and accessibility
+
+- abs-kobo-sync sends nothing to its authors: no telemetry, no update checks, no third-party content.
+- The web page uses one technical cookie to keep you signed in, so there is no consent banner. What is stored, and how to
+  delete it, is explained at `/privacy`. *Delete my data* on the main page removes everything about a user.
+- **If you let other people use your installation**, you decide what happens to their data. Set `PRIVACY_CONTACT`, and
+  check whether data protection rules such as the GDPR apply to you: purely personal or household use is usually
+  outside them, offering the service to the public or at work is not.
+- The web page is built to meet WCAG 2.1 level AA and is checked with automated tools, which cannot find everything.
+  Please report any barrier you meet.
+- Only use it with books you have the right to use. It does not remove DRM.
+
+## Security
+
+Keep the container behind HTTPS and update it regularly. To report a vulnerability, see [SECURITY.md](SECURITY.md).
 
 ## Troubleshooting
 
@@ -221,5 +240,7 @@ by a developer. Keep that in mind before exposing it to the internet. Bug report
 ## Credits and license
 
 Based on [kobobridge](https://github.com/Rezarys/kobobridge) by Younes Z. (MIT). Conversion by
-[kepubify](https://github.com/pgaskin/kepubify) (MIT). Released under the [MIT license](LICENSE).
-Not affiliated with Audiobookshelf or Rakuten Kobo.
+[kepubify](https://github.com/pgaskin/kepubify) (MIT). Released under the [MIT license](LICENSE);
+software included in the image is listed in [THIRD_PARTY_LICENSES.txt](THIRD_PARTY_LICENSES.txt).
+Not affiliated with Audiobookshelf, Komga or Rakuten Kobo. Their names belong to their owners and are used only to say
+what this software works with.

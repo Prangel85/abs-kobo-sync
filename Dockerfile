@@ -13,7 +13,7 @@ open("/usr/local/bin/kepubify", "wb").write(data)
 os.chmod("/usr/local/bin/kepubify", 0o755)
 PY
 WORKDIR /app
-COPY pyproject.toml LICENSE ./
+COPY pyproject.toml LICENSE THIRD_PARTY_LICENSES.txt ./
 COPY abskobo ./abskobo
 RUN pip install --no-cache-dir . && useradd --uid 1000 --create-home app && mkdir /data && chown app /data
 ENV PYTHONUNBUFFERED=1 DATA_DIR=/data PORT=8484

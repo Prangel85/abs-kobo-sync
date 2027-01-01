@@ -87,11 +87,11 @@ class Epub:
         # the body is /6 rather than /4. CFIs written here have to count the same way.
         self.body_step = body_step
         self.zip = zipfile.ZipFile(path)
-        container = etree.fromstring(self.zip.read("META-INF/container.xml"),
+        container = etree.fromstring(self._read("META-INF/container.xml"),
                                      etree.XMLParser(recover=True, resolve_entities=False, no_network=True))
         self.opf = next(e.get("full-path") for e in container.iter() if _local(e) == "rootfile")
         self.root = posixpath.dirname(self.opf)
-        opf = _parse(self.zip.read(self.opf))
+        opf = _parse(self._read(self.opf))
         manifest, self.spine = {}, []
         names = set(self.zip.namelist())
         for n, section in enumerate(opf):
@@ -111,6 +111,11 @@ class Epub:
                         "size": 0 if ref.get("linear") == "no" else self.zip.getinfo(path_).file_size,
                     })
         self._docs = {}
+
+    def _read(self, name):
+        if self.zip.getinfo(name).file_size > MAX_CHAPTER:  # a small file can expand to gigabytes
+            raise ValueError("%s is too large" % name)
+        return self.zip.read(name)
 
     def __enter__(self):
         return self
@@ -137,9 +142,7 @@ class Epub:
     def doc(self, index):
         if index not in self._docs:
             name = self.spine[index]["path"]
-            if self.zip.getinfo(name).file_size > MAX_CHAPTER:
-                raise ValueError("chapter too large")
-            self._docs[index] = _parse(self.zip.read(name))
+            self._docs[index] = _parse(self._read(name))
         return self._docs[index]
 
     def length(self, index):

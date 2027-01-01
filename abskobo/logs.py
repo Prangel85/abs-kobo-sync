@@ -12,8 +12,21 @@ def redact(text):
     return _KEY.sub("/kobo/<key>", str(text))
 
 
+class _Clean(logging.Filter):
+    """Applies to every library: no device keys, no line breaks that could forge other log lines."""
+
+    def filter(self, record):
+        text = redact(record.getMessage())
+        record.msg = "".join(c if c.isprintable() else "\\x%02x" % ord(c) for c in text)
+        record.args = ()
+        return True
+
+
 def configure():
     logging.basicConfig(format="%(asctime)s %(levelname)-7s %(message)s")
+    for handler in logging.getLogger().handlers:
+        if not any(isinstance(f, _Clean) for f in handler.filters):
+            handler.addFilter(_Clean())
     log.setLevel(os.environ.get("LOG_LEVEL", "INFO").upper())
 
 

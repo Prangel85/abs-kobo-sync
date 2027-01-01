@@ -82,6 +82,63 @@ IT = {
     "Add a Kobo": "Aggiungi un Kobo",
     "Name": "Nome",
     "Add": "Aggiungi",
+    "Source code": "Codice sorgente",
+    "Delete my data": "Elimina i miei dati",
+    "Deletes your keys, your Kobos and the reading positions stored here, at once and for good. Your books and your "
+    "progress in Audiobookshelf and Komga are not affected.":
+        "Elimina subito e per sempre le tue chiavi, i tuoi Kobo e le posizioni di lettura salvate qui. I libri e i "
+        "progressi in Audiobookshelf e Komga non vengono toccati.",
+    "Delete everything about me": "Elimina tutto ciò che mi riguarda",
+    "Your data has been deleted. Put the original address back on your Kobos.":
+        "I tuoi dati sono stati eliminati. Rimetti l'indirizzo originale nei tuoi Kobo.",
+    # privacy.html
+    "Privacy": "Privacy",
+    "Who is responsible": "Chi è responsabile",
+    "This is a private installation of abs-kobo-sync, free software. Whoever runs this server is responsible for the "
+    "data on it. The authors of the software receive nothing.":
+        "Questa è un'installazione privata di abs-kobo-sync, un software libero. Dei dati è responsabile chi gestisce "
+        "questo server. Gli autori del software non ricevono nulla.",
+    "Contact:": "Contatto:",
+    "What is stored": "Cosa viene salvato",
+    "Your Audiobookshelf user name and API key and, if you connect Komga, its API key.":
+        "Il tuo nome utente e la tua chiave API di Audiobookshelf e, se colleghi Komga, la sua chiave API.",
+    "If this site signs you in by itself, the user name it knows you by.":
+        "Se questo sito ti fa entrare in automatico, il nome utente con cui ti conosce.",
+    "For each Kobo: name, model, firmware, time of the last sync, books sent, reading position and reading "
+    "statistics.":
+        "Per ogni Kobo: nome, modello, firmware, ora dell'ultimo sync, libri inviati, posizione e statistiche di "
+        "lettura.",
+    "A technical log with times, book titles and Kobo names, without keys or IP addresses.":
+        "Un registro tecnico con orari, titoli dei libri e nomi dei Kobo, senza chiavi né indirizzi IP.",
+    "It is needed only to sync your books and your reading progress. There is no analytics, advertising or "
+    "profiling.":
+        "Serve solo a sincronizzare i tuoi libri e i tuoi progressi. Non ci sono statistiche di utilizzo, pubblicità "
+        "o profilazione.",
+    "Who receives it": "Chi li riceve",
+    "Reading progress goes to the Audiobookshelf and Komga servers of this installation.":
+        "I progressi di lettura vanno ai server Audiobookshelf e Komga di questa installazione.",
+    "Your Kobo also keeps talking to the Kobo store (Rakuten Kobo), as it would without this service: its requests, "
+    "with your Kobo account, pass through this server. What Kobo does with them is in its own privacy policy.":
+        "Il tuo Kobo continua anche a parlare con lo store Kobo (Rakuten Kobo), come farebbe senza questo servizio: le "
+        "sue richieste, con il tuo account Kobo, passano da questo server. Cosa ne fa Kobo è scritto nella sua "
+        "informativa.",
+    "Cookies": "Cookie",
+    "There is one technical cookie, “abskobo”. It keeps you signed in for up to 30 days and protects the forms. It is "
+    "strictly necessary and does not track you, so no consent is asked. Nothing is loaded from other sites.":
+        "C'è un solo cookie tecnico, «abskobo». Ti mantiene collegato fino a 30 giorni e protegge i moduli. È "
+        "strettamente necessario e non ti traccia, quindi non serve il consenso. Niente viene caricato da altri siti.",
+    "How long, and how to delete it": "Per quanto tempo, e come eliminarli",
+    "Data stays until you delete it. “Unpair” deletes what is known about one Kobo. “Delete my data”, at the bottom of "
+    "the main page, deletes everything stored here about you. Logs and backups are kept for as long as whoever runs "
+    "this server decides.":
+        "I dati restano finché non li elimini. «Scollega» elimina ciò che riguarda un Kobo. «Elimina i miei dati», in "
+        "fondo alla pagina principale, elimina tutto ciò che è salvato qui su di te. Log e backup restano per il tempo "
+        "deciso da chi gestisce il server.",
+    "You can ask whoever runs this server to see, correct or delete your data. In the European Union you can also "
+    "complain to your data protection authority.":
+        "Puoi chiedere a chi gestisce il server di vedere, correggere o eliminare i tuoi dati. Nell'Unione Europea puoi "
+        "anche rivolgerti all'autorità per la protezione dei dati (in Italia il Garante).",
+    "Back": "Indietro",
     # messages
     "This page had expired, please try again.": "La pagina era scaduta, riprova.",
     "Audiobookshelf does not accept this key.": "Audiobookshelf non accetta questa chiave.",

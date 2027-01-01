@@ -15,11 +15,16 @@ services:
       LOG_LEVEL: ${LOG_LEVEL:-INFO}
       AUTH_PROXY_HEADER: ${AUTH_PROXY_HEADER:-}
       AUTH_PROXY_TRUSTED_IPS: ${AUTH_PROXY_TRUSTED_IPS:-}
+      PRIVACY_CONTACT: ${PRIVACY_CONTACT:-}
       TZ: ${TZ:-UTC}
     ports:
       - "8484:8484"
     volumes:
       - data:/data
+    # Nothing but /data can be written, and no special privileges
+    read_only: true
+    tmpfs: [/tmp]
+    cap_drop: [ALL]
     security_opt: ["no-new-privileges:true"]
 
 volumes:

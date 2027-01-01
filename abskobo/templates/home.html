@@ -13,8 +13,8 @@
 <p class="soft">{{ t("Comics take a lot of space on the Kobo: a read list or a collection is usually better than a whole library.") }}</p></fieldset>{% endif %}
 <label><input type="checkbox" name="shelves" {{ 'checked' if shelves }}>{{ t("Show collections as shelves on the Kobo") }}</label>
 {% endmacro %}
-{% block body %}
-<header><h1>{{ t("Your Kobos") }}</h1><form method="post" action="/logout"><input type="hidden" name="csrf" value="{{ csrf }}"><span class="soft">{{ me.name }}</span> <button class="quiet">{{ t("Switch user") if sso else t("Sign out") }}</button></form></header>
+{% block title %}{{ t("Your Kobos") }} - {% endblock %}{% block body %}
+<header><div class="brand"><img src="/static/logo.svg" alt="" width="44" height="44"><h1>{{ t("Your Kobos") }}</h1></div><form method="post" action="/logout"><input type="hidden" name="csrf" value="{{ csrf }}"><span class="soft">{{ me.name }}</span> <button class="quiet">{{ t("Switch user") if sso else t("Sign out") }}</button></form></header>
 {% if error %}<section class="note" role="alert">{{ error }}</section>{% endif %}
 {% for d in devices %}<section><h2>{{ d.name }}</h2>
 {% if d.when %}<p class="soft">{{ t("Last sync %s") % d.when }} · {{ t("Books: %s") % d.here }}{% if d.model %} · {{ d.model }}{% endif %}{% if d.firmware %} · firmware {{ d.firmware }}{% endif %}</p>
@@ -37,4 +37,5 @@
 <section><h2>{{ t("Add a Kobo") }}</h2><form method="post" action="/devices"><input type="hidden" name="csrf" value="{{ csrf }}">
 <label for="name">{{ t("Name") }}</label><input id="name" type="text" name="name" placeholder="Kobo" maxlength="60">
 {{ choice('new', default, true, []) }}<div class="row"><button>{{ t("Add") }}</button></div></form></section>
+<section><details><summary>{{ t("Delete my data") }}</summary><form method="post" action="/account/delete"><input type="hidden" name="csrf" value="{{ csrf }}"><p class="soft">{{ t("Deletes your keys, your Kobos and the reading positions stored here, at once and for good. Your books and your progress in Audiobookshelf and Komga are not affected.") }}</p><button class="quiet">{{ t("Delete everything about me") }}</button></form></details></section>
 {% endblock %}

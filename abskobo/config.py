@@ -26,6 +26,7 @@ class Config:
     port: int = 8484
     komga_url: str = ""  # empty = Komga is not used
     auth_header: str = ""  # header carrying the user name set by the auth proxy; empty = off
+    privacy_contact: str = ""  # shown on the privacy page
     auth_trusted: tuple = ()  # networks it is accepted from; empty = any
 
     @classmethod
@@ -47,6 +48,7 @@ class Config:
         except ValueError as e:
             raise SystemExit("AUTH_PROXY_TRUSTED_IPS: %s" % e) from None
         config = cls(
+            privacy_contact=(env.get("PRIVACY_CONTACT") or "").strip(),
             auth_header=header,
             auth_trusted=trusted,
             abs_url=env["ABS_URL"].rstrip("/"),

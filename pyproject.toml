@@ -4,7 +4,7 @@ dynamic = ["version"]
 description = "Syncs Audiobookshelf ebooks with a Kobo, reading progress included."
 license = { file = "LICENSE" }
 requires-python = ">=3.11"
-dependencies = ["flask>=3,<4", "lxml>=5,<7", "pillow>=11,<13", "requests>=2.32,<3", "waitress>=3,<4"]
+dependencies = ["flask>=3,<4", "lxml>=5,<7", "pillow>=13,<14", "requests>=2.32,<3", "waitress>=3,<4"]
 
 [project.optional-dependencies]
 dev = ["pytest"]
@@ -20,7 +20,7 @@ packages = ["abskobo"]
 version = { attr = "abskobo.__version__" }
 
 [tool.setuptools.package-data]
-abskobo = ["templates/*.html"]
+abskobo = ["templates/*.html", "static/*"]
 
 [tool.pytest.ini_options]
 testpaths = ["tests"]

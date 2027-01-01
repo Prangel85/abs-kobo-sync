@@ -22,6 +22,7 @@ CREATE TABLE IF NOT EXISTS states(
   device_id INTEGER, PRIMARY KEY(user_id, item_id));
 CREATE TABLE IF NOT EXISTS items(item_id TEXT PRIMARY KEY, uuid TEXT UNIQUE, stamp TEXT, data TEXT);
 CREATE TABLE IF NOT EXISTS komga(user_id TEXT PRIMARY KEY, key TEXT NOT NULL);
+CREATE TABLE IF NOT EXISTS sessions(id TEXT PRIMARY KEY, user_id TEXT NOT NULL, expires INTEGER NOT NULL);
 """
 # Columns added after the first release: created on existing databases too.
 COLUMNS = [("devices", "relay_store", "INTEGER DEFAULT 0"), ("devices", "komga", "TEXT")]
@@ -74,7 +75,8 @@ class DB:
 
     def set_dev_item(self, device_id, item_id, **fields):
         allowed = {"file_fp", "meta_fp", "state_sig", "reported", "hidden"}
-        assert set(fields) <= allowed
+        if not set(fields) <= allowed:
+            raise ValueError("unknown fields")
         with self._lock:
             self.run("INSERT OR IGNORE INTO dev_items(device_id,item_id) VALUES(?,?)", device_id, item_id)
             if fields:
@@ -105,8 +107,17 @@ class DB:
             self.run("DELETE FROM dev_tags WHERE device_id=?", device_id)
             self.run("UPDATE devices SET pending=NULL WHERE id=?", device_id)
 
+    def delete_user(self, user_id):
+        """Everything known about a user. Shared data on books stays: it says nothing about people."""
+        for device in self.all("SELECT id FROM devices WHERE user_id=?", user_id):
+            self.delete_device(device["id"])
+        with self.tx():
+            for table in ("states", "komga", "sso", "sessions"):
+                self.run("DELETE FROM " + table + " WHERE user_id=?", user_id)
+            self.run("DELETE FROM users WHERE id=?", user_id)
+
     def delete_device(self, device_id):
         with self.tx():
-            for table in ("dev_items", "dev_tags"):
+            for table in ("dev_items", "dev_tags", "states"):
                 self.run("DELETE FROM " + table + " WHERE device_id=?", device_id)
             self.run("DELETE FROM devices WHERE id=?", device_id)

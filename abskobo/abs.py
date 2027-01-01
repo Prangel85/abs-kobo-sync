@@ -21,6 +21,15 @@ class AbsError(RuntimeError):
         self.status = status
 
 
+class Session(requests.Session):
+    """Keys stay on the server they belong to, even if it redirects elsewhere."""
+
+    def rebuild_auth(self, prepared_request, response):
+        if self.should_strip_auth(response.request.url, prepared_request.url):
+            prepared_request.headers.pop("X-API-Key", None)
+        super().rebuild_auth(prepared_request, response)
+
+
 class AbsClient:
     service = "Audiobookshelf"
 
@@ -34,7 +43,7 @@ class AbsClient:
     @property
     def session(self):
         if not hasattr(self._local, "session"):
-            self._local.session = requests.Session()
+            self._local.session = Session()
             self.authorise(self._local.session)
         return self._local.session
 
@@ -103,7 +112,7 @@ class AbsClient:
 
 
 def _fp(*parts):
-    return hashlib.sha1(json.dumps(parts, sort_keys=True).encode()).hexdigest()[:16]
+    return hashlib.sha1(json.dumps(parts, sort_keys=True).encode(), usedforsecurity=False).hexdigest()[:16]
 
 
 def book_from_item(item):

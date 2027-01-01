@@ -26,7 +26,9 @@ def ext(name):
 
 
 def user():
-    return ext("db").one("SELECT * FROM users WHERE id=?", session.get("user", ""))
+    """Who is signed in. The cookie alone is not enough: signing out also cancels it on the server."""
+    return ext("db").one("SELECT u.* FROM users u JOIN sessions s ON s.user_id=u.id WHERE s.id=? AND u.id=? "
+                         "AND s.expires>?", session.get("sid", ""), session.get("user", ""), int(time.time()))
 
 
 def own_device(device_id):
@@ -48,9 +50,17 @@ def proxy_name():
     return request.headers.get(config.auth_header, "").strip()[:200]
 
 
-def open_session(user_id, name=""):
+def close_session():
+    ext("db").run("DELETE FROM sessions WHERE id=? OR expires<?", session.get("sid", ""), int(time.time()))
     session.clear()
-    session.update(user=user_id, sso=name, csrf=secrets.token_urlsafe(24))
+
+
+def open_session(user_id, name=""):
+    close_session()
+    sid = secrets.token_urlsafe(32)
+    ext("db").run("INSERT INTO sessions VALUES(?,?,?)", sid, user_id,
+                  int(time.time() + current_app.permanent_session_lifetime.total_seconds()))
+    session.update(user=user_id, sid=sid, sso=name, csrf=secrets.token_urlsafe(24))
     session.permanent = True
 
 
@@ -58,23 +68,24 @@ def follow_proxy():
     """Keeps the session in line with who the proxy says it is: never someone else's."""
     name = proxy_name()
     if "user" in session and session.get("sso", "") != name:
-        session.clear()
+        close_session()
     if name:
         link = ext("db").one("SELECT user_id FROM sso WHERE name=?", name)
         if not link:
             session.pop("user", None)
-        elif session.get("user") != link["user_id"]:
+        elif session.get("user") != link["user_id"] or not user():
             open_session(link["user_id"], name)
 
 
 @bp.before_request
 def guard():
     follow_proxy()
-    if request.endpoint not in ("web.home", "web.login") and not user():
+    if request.endpoint not in ("web.home", "web.login", "web.privacy") and not user():
         return redirect(url_for("web.home"))
     # Forms are only valid when submitted from this page.
     if request.method == "POST":
-        if not secrets.compare_digest(request.form.get("csrf", ""), session.get("csrf") or "-"):
+        if not secrets.compare_digest(request.form.get("csrf", "").encode("utf-8", "replace"),
+                                      (session.get("csrf") or secrets.token_hex()).encode()):
             flash(t("This page had expired, please try again."))
             return redirect(url_for("web.home"))
     return None
@@ -85,7 +96,7 @@ def headers(response):
     response.headers.update({
         "Cache-Control": "no-store", "X-Frame-Options": "DENY", "Referrer-Policy": "no-referrer",
         "X-Robots-Tag": "noindex",
-        "Content-Security-Policy": "default-src 'none'; style-src 'unsafe-inline'; form-action 'self'; "
+        "Content-Security-Policy": "default-src 'none'; style-src 'unsafe-inline'; img-src 'self'; form-action 'self'; "
                                    "frame-ancestors 'none'; base-uri 'none'"})
     return response
 
@@ -185,7 +196,21 @@ def komga_disconnect():
 def logout():
     if proxy_name():  # signing out of the proxy is up to the proxy: this only removes the link
         ext("db").run("DELETE FROM sso WHERE name=?", proxy_name())
-    session.clear()
+    close_session()
+    return redirect(url_for("web.home"))
+
+
+@bp.get("/privacy")
+def privacy():
+    return render_template("privacy.html", contact=ext("config").privacy_contact,
+                           store_proxy=ext("config").store_proxy)
+
+
+@bp.post("/account/delete")
+def delete_account():
+    ext("db").delete_user(session["user"])
+    close_session()
+    flash(t("Your data has been deleted. Put the original address back on your Kobos."))
     return redirect(url_for("web.home"))
 
 

@@ -1,5 +1,5 @@
-{% extends "base.html" %}{% block body %}
-<header><h1>{{ t("Audiobookshelf on your Kobo") }}</h1></header>
+{% extends "base.html" %}{% block title %}{{ t("Sign in") }} - {% endblock %}{% block body %}
+<header><div class="brand"><img src="/static/logo.svg" alt="" width="44" height="44"><h1>{{ t("Audiobookshelf on your Kobo") }}</h1></div></header>
 <section><h2>{{ t("Sign in") }}</h2>
 <p class="soft">{{ t("You need an Audiobookshelf API key. An administrator creates it in the settings, under API Keys, choosing the user whose books should be synced.") }}</p>
 {% if sso %}<p class="soft">{{ t("You are already signed in as <strong>%s</strong>. The key is only needed this once, to link you to your Audiobookshelf user.")|safe % sso }}</p>{% endif %}

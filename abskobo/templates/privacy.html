@@ -1,0 +1,20 @@
+{% extends "base.html" %}{% block title %}{{ t("Privacy") }} - {% endblock %}{% block body %}
+<header><h1>{{ t("Privacy") }}</h1></header>
+<section><h2>{{ t("Who is responsible") }}</h2>
+<p>{{ t("This is a private installation of abs-kobo-sync, free software. Whoever runs this server is responsible for the data on it. The authors of the software receive nothing.") }}</p>
+{% if contact %}<p>{{ t("Contact:") }} {{ contact }}</p>{% endif %}</section>
+<section><h2>{{ t("What is stored") }}</h2><ul>
+<li>{{ t("Your Audiobookshelf user name and API key and, if you connect Komga, its API key.") }}</li>
+<li>{{ t("If this site signs you in by itself, the user name it knows you by.") }}</li>
+<li>{{ t("For each Kobo: name, model, firmware, time of the last sync, books sent, reading position and reading statistics.") }}</li>
+<li>{{ t("A technical log with times, book titles and Kobo names, without keys or IP addresses.") }}</li></ul>
+<p>{{ t("It is needed only to sync your books and your reading progress. There is no analytics, advertising or profiling.") }}</p></section>
+<section><h2>{{ t("Who receives it") }}</h2>
+<p>{{ t("Reading progress goes to the Audiobookshelf and Komga servers of this installation.") }}</p>
+{% if store_proxy %}<p>{{ t("Your Kobo also keeps talking to the Kobo store (Rakuten Kobo), as it would without this service: its requests, with your Kobo account, pass through this server. What Kobo does with them is in its own privacy policy.") }}</p>{% endif %}</section>
+<section><h2>{{ t("Cookies") }}</h2>
+<p>{{ t("There is one technical cookie, “abskobo”. It keeps you signed in for up to 30 days and protects the forms. It is strictly necessary and does not track you, so no consent is asked. Nothing is loaded from other sites.") }}</p></section>
+<section><h2>{{ t("How long, and how to delete it") }}</h2>
+<p>{{ t("Data stays until you delete it. “Unpair” deletes what is known about one Kobo. “Delete my data”, at the bottom of the main page, deletes everything stored here about you. Logs and backups are kept for as long as whoever runs this server decides.") }}</p>
+<p>{{ t("You can ask whoever runs this server to see, correct or delete your data. In the European Union you can also complain to your data protection authority.") }}</p></section>
+<p><a href="/">{{ t("Back") }}</a></p>{% endblock %}

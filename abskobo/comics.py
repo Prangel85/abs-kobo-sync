@@ -15,6 +15,7 @@ from .logs import log
 
 VERSION = 1  # change it when the output changes: the Kobo then downloads the comics again
 WIDTH, HEIGHT = 1264, 1680  # a 7" Kobo; smaller readers scale it down, bigger files only waste space
+FORMATS = ("JPEG", "PNG", "WEBP", "GIF", "BMP", "TIFF")  # nothing else gets opened: fewer parsers, fewer holes
 READABLE = {"image/jpeg", "image/png", "image/webp", "image/gif", "image/bmp", "image/tiff"}
 
 CONTAINER = ('<?xml version="1.0"?><container version="1.0" xmlns="urn:oasis:names:tc:opendocument:xmlns:container">'
@@ -23,7 +24,7 @@ CONTAINER = ('<?xml version="1.0"?><container version="1.0" xmlns="urn:oasis:nam
 PAGE = ('<?xml version="1.0" encoding="utf-8"?>\n<!DOCTYPE html>\n<html xmlns="http://www.w3.org/1999/xhtml"><head>'
         '<title>%d</title><meta name="viewport" content="width=%d, height=%d"/>'
         '<style type="text/css">html,body{margin:0;padding:0}img{display:block;width:%dpx;height:%dpx}</style></head>'
-        '<body><div><img src="../images/%04d.jpg" alt="" width="%d" height="%d"/></div></body></html>')
+        '<body><div><img src="../images/%04d.jpg" alt="%d" width="%d" height="%d"/></div></body></html>')
 NAV = ('<?xml version="1.0" encoding="utf-8"?>\n<!DOCTYPE html>\n<html xmlns="http://www.w3.org/1999/xhtml" '
        'xmlns:epub="http://www.idpf.org/2007/ops"><head><title>%s</title></head><body><nav epub:type="toc"><ol>'
        '<li><a href="pages/0001.xhtml">%s</a></li></ol></nav></body></html>')
@@ -57,7 +58,7 @@ def _limits(width, height):
 
 
 def _image(raw):
-    image = Image.open(io.BytesIO(raw))
+    image = Image.open(io.BytesIO(raw), formats=FORMATS)
     image.load()
     return image
 
@@ -83,7 +84,7 @@ def shrink(raw, width, height):
 
 def _prepare(raw):
     """-> (JPEG, width, height), no larger than a Kobo can show."""
-    image = Image.open(io.BytesIO(raw))
+    image = Image.open(io.BytesIO(raw), formats=FORMATS)
     limits = _limits(*image.size)
     if image.format == "JPEG" and image.mode in ("L", "RGB") \
             and image.width <= limits[0] and image.height <= limits[1]:
@@ -132,4 +133,4 @@ def build(client, book, path):
             some = numbers[start:start + 16]
             for n, (raw, w, h) in zip(some, pool.map(lambda n: _page(client, book, n, kinds[n - 1]), some)):
                 z.writestr("images/%04d.jpg" % n, raw, zipfile.ZIP_STORED)
-                z.writestr(source(n), PAGE % (n, w, h, w, h, n, w, h))
+                z.writestr(source(n), PAGE % (n, w, h, w, h, n, n, w, h))
