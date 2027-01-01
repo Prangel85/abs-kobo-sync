@@ -27,19 +27,59 @@ IT = {
     "Your Kobos": "I tuoi Kobo",
     "Switch user": "Cambia utente",
     "Sign out": "Esci",
+    "Last sync today at %s":
+        "Ultimo sync oggi alle %s",
+    "Last sync yesterday at %s":
+        "Ultimo sync ieri alle %s",
+    "book":
+        "libro",
+    "books":
+        "libri",
+    "empty":
+        "vuoto",
+    "Never synced yet. Three steps to connect it:":
+        "Non ha ancora sincronizzato. Tre passi per collegarlo:",
+    "Connect the Kobo to a computer and open the hidden file <strong>.kobo/Kobo/Kobo "
+    "eReader.conf</strong>.":
+        "Collega il Kobo al computer e apri il file nascosto <strong>.kobo/Kobo/Kobo "
+        "eReader.conf</strong>.",
+    "Under <strong>[OneStoreServices]</strong> replace the <strong>api_endpoint</strong> line with "
+    "this one:":
+        "Sotto <strong>[OneStoreServices]</strong> sostituisci la riga <strong>api_endpoint</strong> con"
+        " questa:",
+    "Save the file, eject the Kobo and start a sync on it.":
+        "Salva il file, scollega il Kobo e avvia un sync dal lettore.",
+    "What it syncs":
+        "Cosa sincronizza",
+    "Nothing":
+        "Niente",
+    "collection, books: %s":
+        "collezione, libri: %s",
+    "Change what to sync":
+        "Cambia cosa sincronizzare",
+    "Kobo settings":
+        "Impostazioni del Kobo",
+    "Connect it again":
+        "Ricollegalo",
+    "Only needed after resetting the Kobo.":
+        "Serve solo dopo un ripristino del Kobo.",
+    "Show the address":
+        "Mostra l'indirizzo",
+    "Save compatibility":
+        "Salva compatibilità",
+    "Connections":
+        "Collegamenti",
+    "Connected":
+        "Collegato",
+    "Disconnect":
+        "Scollega",
+    "Your choices for Komga are lost and its books leave the Kobo at the next sync.":
+        "Perdi le scelte fatte per Komga e i suoi libri spariscono dal Kobo al prossimo sync.",
     "Last sync %s": "Ultimo sync %s",
-    "Books: %s": "Libri: %s",
-    "Never synced yet.": "Non ha ancora sincronizzato.",
-    "How to connect it": "Come collegarlo",
-    "Connect the Kobo to a computer and open the hidden file <strong>.kobo/Kobo/Kobo eReader.conf</strong>. Under "
-    "<strong>[OneStoreServices]</strong> replace the <strong>api_endpoint</strong> line with this one:":
-        "Collega il Kobo al computer e apri il file nascosto <strong>.kobo/Kobo/Kobo eReader.conf</strong>. Sotto "
-        "<strong>[OneStoreServices]</strong> sostituisci la riga <strong>api_endpoint</strong> con questa:",
     "Anyone who has this address can download your books: do not share it. To undo it, set the line back to "
     "api_endpoint=https://storeapi.kobo.com":
         "Chi ha questo indirizzo può scaricare i tuoi libri: non condividerlo. Per tornare indietro rimetti "
         "api_endpoint=https://storeapi.kobo.com",
-    "What to sync": "Cosa sincronizzare",
     "Save": "Salva",
     "Komga books to sync": "Libri di Komga da sincronizzare",
     "read list, books: %s": "lista di lettura, libri: %s",
@@ -50,8 +90,6 @@ IT = {
     "Comics take a lot of space on the Kobo: a read list or a collection is usually better than a whole library.":
         "I fumetti occupano molto spazio sul Kobo: di solito una lista di lettura o una collezione è meglio di una "
         "libreria intera.",
-    "Connected. Choose what to sync under “What to sync” of each Kobo.":
-        "Collegato. Scegli cosa sincronizzare in «Cosa sincronizzare» di ogni Kobo.",
     "Disconnect Komga": "Scollega Komga",
     "To sync the books and comics you have in Komga too, create an API key in Komga, in your account settings, "
     "and paste it here.":

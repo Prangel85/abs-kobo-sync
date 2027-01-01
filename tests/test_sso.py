@@ -133,7 +133,7 @@ def test_configuration(monkeypatch):
 def test_add_form_is_tucked_away_after_the_first_kobo(make):
     c = make().test_client()
     post(c, "/login", token="chiave-anna")
-    assert '<details class="add">' not in home(c) and "Add a Kobo</h2>" in home(c)
+    assert '<details class="add' not in home(c) and "Add a Kobo</h2>" in home(c)
     post(c, "/devices", scope="all", name="K")
     page = home(c)
-    assert '<details class="add"><summary>Add a Kobo</summary>' in page and 'action="/devices"' in page
+    assert '<details class="add button quiet"><summary>Add a Kobo</summary>' in page and 'action="/devices"' in page

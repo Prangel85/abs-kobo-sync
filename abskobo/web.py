@@ -3,6 +3,7 @@ import ipaddress
 import json
 import secrets
 import time
+from datetime import datetime, timedelta
 
 from flask import Blueprint, current_app, flash, redirect, render_template, request, session, url_for
 
@@ -86,7 +87,7 @@ def guard():
     if request.method == "POST":
         if not secrets.compare_digest(request.form.get("csrf", "").encode("utf-8", "replace"),
                                       (session.get("csrf") or secrets.token_hex()).encode()):
-            flash(t("This page had expired, please try again."))
+            flash(t("This page had expired, please try again."), "error")
             return redirect(url_for("web.home"))
     return None
 
@@ -101,25 +102,36 @@ def headers(response):
     return response
 
 
+def _when(moment):
+    then, today = datetime.fromtimestamp(moment), datetime.now().date()
+    if then.date() == today:
+        return t("Last sync today at %s") % then.strftime("%H:%M")
+    if then.date() == today - timedelta(days=1):
+        return t("Last sync yesterday at %s") % then.strftime("%H:%M")
+    return t("Last sync %s") % then.strftime("%d/%m/%Y %H:%M" if language() == "it" else "%Y-%m-%d %H:%M")
+
+
 @bp.get("/")
 def home():
     me = user()
     if not me:
         session.setdefault("csrf", secrets.token_urlsafe(24))
         return render_template("login.html", csrf=session["csrf"], sso=proxy_name())
-    db, collections, error = ext("db"), [], None
+    db, collections, error, komga_ok = ext("db"), [], None, True
     try:
         collections = sorted(ext("library").snapshot(me, max_age=15)["collections"], key=lambda c: c["name"].lower())
     except AbsError as e:
         log.warning("collections not available: %s", e)
         error = t("Audiobookshelf no longer accepts your key. Sign out and enter a new one."
                   if e.status in (401, 403) else NOT_RESPONDING)
+    abs_ok = not error
     komga, boxes, client = ext("config").komga_url, [], ext("library").komga(me)
     if client:
         try:
             boxes = [dict(c, id=i) for i, c in client.containers().items()]
         except AbsError as e:
             log.warning("Komga lists not available: %s", e)
+            komga_ok = False
             error = error or t("Komga refused your key. Try again in a few minutes: your choices and books are safe. Only if it "
                                "goes on, disconnect Komga, enter a new key and choose the lists again."
                                if e.status in (401, 403) else KOMGA_NOT_RESPONDING)
@@ -134,11 +146,11 @@ def home():
         d["here"], d["hidden"] = counts["here"] or 0, counts["hidden"] or 0
         d["firmware6"] = (d["firmware"] or "").split(".")[0].isdigit() and int(d["firmware"].split(".")[0]) >= 6
         d["endpoint"] = "%s/kobo/%s" % (ext("config").public_url, d["key"])
-        d["when"] = time.strftime("%d/%m/%Y %H:%M" if language() == "it" else "%Y-%m-%d %H:%M",
-                                  time.localtime(d["last_sync"] / 1000)) if d["last_sync"] else None
+        d["when"] = _when(d["last_sync"] / 1000) if d["last_sync"] else None
     default = {c["id"] for c in collections if c["name"].strip().lower() == "kobo"}
     return render_template("home.html", me=me, devices=devices, collections=collections, default=default,
                            error=error, csrf=session.get("csrf"), sso=proxy_name(),
+                           abs_ok=abs_ok, komga_ok=komga_ok,
                            store_proxy=ext("config").store_proxy,
                            komga=komga, komga_on=bool(client), boxes=boxes)
 
@@ -155,7 +167,7 @@ def login():
             raise AbsError("response without a user", 401)
     except AbsError as e:
         log.warning("sign-in rejected: %s", e)
-        flash(t("Audiobookshelf does not accept this key.") if e.status in (401, 403) else t(NOT_RESPONDING))
+        flash(t("Audiobookshelf does not accept this key.") if e.status in (401, 403) else t(NOT_RESPONDING), "error")
         return redirect(url_for("web.home"))
     ext("db").run("INSERT INTO users VALUES(?,?,?) ON CONFLICT(id) DO UPDATE SET name=excluded.name, "
                   "token=excluded.token", me["id"], me.get("username") or "", token)
@@ -178,7 +190,8 @@ def komga_connect():
             raise AbsError("response without a user", 401)
     except AbsError as e:
         log.warning("Komga key rejected: %s", e)
-        flash(t("Komga does not accept this key.") if e.status in (401, 403) else t(KOMGA_NOT_RESPONDING))
+        flash(t("Komga does not accept this key.") if e.status in (401, 403) else t(KOMGA_NOT_RESPONDING),
+              "error")
         return redirect(url_for("web.home"))
     ext("db").run("INSERT OR REPLACE INTO komga VALUES(?,?)", session["user"], key)
     flash(t("Komga connected. Now choose what to sync for each Kobo."))
@@ -228,7 +241,7 @@ def _komga_choice():
 def create():
     chosen = _choice()
     if chosen == [] and not _komga_choice():
-        flash(t("Choose at least one collection, or the whole library."))
+        flash(t("Choose at least one collection, or the whole library."), "error")
         return redirect(url_for("web.home"))
     ext("db").run("INSERT INTO devices(user_id,name,key,collections,shelves,komga) VALUES(?,?,?,?,?,?)",
                   session["user"], request.form.get("name", "").strip()[:60] or "Kobo",
@@ -244,7 +257,7 @@ def update(device_id):
     if not device:
         return redirect(url_for("web.home"))
     if chosen == [] and not _komga_choice():
-        flash(t("Choose at least one collection, or the whole library."))
+        flash(t("Choose at least one collection, or the whole library."), "error")
         return redirect(url_for("web.home"))
     ext("db").run("UPDATE devices SET collections=?, shelves=?, komga=? WHERE id=?",
                   None if chosen is None else json.dumps(chosen), int("shelves" in request.form),
