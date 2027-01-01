@@ -21,4 +21,6 @@ USER app
 VOLUME /data
 EXPOSE 8484
 HEALTHCHECK --interval=60s --timeout=5s --start-period=10s CMD ["python", "-c", "import urllib.request as u; u.urlopen('http://127.0.0.1:8484/health', timeout=4)"]
+# Python as the main process ignores SIGTERM: Docker would wait 10 seconds and kill it
+STOPSIGNAL SIGINT
 CMD ["python", "-m", "abskobo"]
