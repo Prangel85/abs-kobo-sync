@@ -41,6 +41,33 @@ IT = {
         "api_endpoint=https://storeapi.kobo.com",
     "What to sync": "Cosa sincronizzare",
     "Save": "Salva",
+    "Komga books to sync": "Libri di Komga da sincronizzare",
+    "read list, books: %s": "lista di lettura, libri: %s",
+    "collection, series: %s": "collezione, serie: %s",
+    "whole library": "libreria intera",
+    "There is nothing to choose in Komga yet.": "In Komga non c'è ancora niente da scegliere.",
+    "Not available right now": "Al momento non disponibile",
+    "Comics take a lot of space on the Kobo: a read list or a collection is usually better than a whole library.":
+        "I fumetti occupano molto spazio sul Kobo: di solito una lista di lettura o una collezione è meglio di una "
+        "libreria intera.",
+    "Connected. Choose what to sync under “What to sync” of each Kobo.":
+        "Collegato. Scegli cosa sincronizzare in «Cosa sincronizzare» di ogni Kobo.",
+    "Disconnect Komga": "Scollega Komga",
+    "To sync the books and comics you have in Komga too, create an API key in Komga, in your account settings, "
+    "and paste it here.":
+        "Per sincronizzare anche libri e fumetti di Komga, crea una chiave API in Komga, nelle impostazioni del tuo "
+        "account, e incollala qui.",
+    "Komga API key": "Chiave API di Komga",
+    "Connect": "Collega",
+    "Komga does not accept this key.": "Komga non accetta questa chiave.",
+    "Komga no longer accepts your key. Disconnect it and enter a new one.":
+        "Komga non accetta più la tua chiave. Scollegalo e inseriscine una nuova.",
+    "Komga is not responding. Check that it is running and that KOMGA_URL is correct.":
+        "Komga non risponde. Controlla che sia acceso e che KOMGA_URL sia corretto.",
+    "Komga connected. Now choose what to sync for each Kobo.":
+        "Komga collegato. Ora scegli cosa sincronizzare per ogni Kobo.",
+    "Komga disconnected. Its books will leave the Kobo at the next sync.":
+        "Komga scollegato. I suoi libri spariranno dal Kobo al prossimo sync.",
     "Compatibility": "Compatibilità",
     "Compatibility with firmware 6 and newer": "Compatibilità con il firmware 6 e successivi",
     "Turn it on if sync stops at “Checking for updates”. Requests to the Kobo store then go through this server "

@@ -18,6 +18,8 @@ jobs:
       ABS_IMAGE: advplyr/audiobookshelf:3.0.1
       ABS_TEST_URL: http://localhost:13378
       ABS_TEST_BOOKS: /tmp/books
+      KOMGA_IMAGE: gotson/komga:1.30.3
+      KOMGA_TEST_URL: http://localhost:25600
     steps:
       - uses: actions/checkout@v7
       - uses: actions/setup-python@v7
@@ -39,6 +41,10 @@ jobs:
           curl -sSf "$ABS_TEST_URL/init" -H "Content-Type: application/json" \
             -d '{"newRoot":{"username":"root","password":"pw123456"}}'
       - run: pip install -e ".[dev]"
+      - name: Start a Komga with CBZ, CBR and EPUB files
+        run: |
+          sudo apt-get update -qq && sudo apt-get install -y -qq rar
+          echo "KOMGA_TEST_KEY=$(tests/start_komga.sh /tmp/comics)" >> "$GITHUB_ENV"
       - run: KEPUBIFY=/tmp/kepubify pytest
 
   image:

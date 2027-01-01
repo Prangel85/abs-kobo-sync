@@ -234,24 +234,57 @@ class Epub:
         return ids, starts
 
 
+def _find(o, k, source, value, percent_in_chapter):
+    """-> (chapter in the original, characters, length of the chapter, path style) or None."""
+    ki, style = k.index_of(source)
+    if ki is None:
+        return None
+    oi = next((i for i, s in enumerate(o.spine) if s["path"] == k.spine[ki]["path"]), None)
+    if oi is None:  # the cover page kepubify adds in front of some books
+        return 0, 0, 1, style
+    ids, starts = k.spans(ki)
+    length = max(1, o.length(oi))
+    if value in ids:
+        return oi, starts[ids.index(value)], length, style
+    if percent_in_chapter is not None:
+        return oi, int(length * max(0, min(100, percent_in_chapter)) / 100), length, style
+    return None
+
+
 def kobo_to_abs(original, kepub, source, value, percent_in_chapter=None, body_step=4):
     """-> (cfi, fraction, path style). None if the position cannot be recognised."""
     with Epub(original, body_step) as o, Epub(kepub) as k:
-        ki, style = k.index_of(source)
+        found = _find(o, k, source, value, percent_in_chapter)
+        if not found:
+            return None
+        oi, chars, length, style = found
+        return o.cfi_at(oi, chars), o.fraction(oi, chars / length), style
+
+
+def kobo_to_chapter(original, kepub, source, value, percent_in_chapter=None):
+    """-> (chapter path, fraction of the chapter, path style). None if not recognised."""
+    with Epub(original) as o, Epub(kepub) as k:
+        found = _find(o, k, source, value, percent_in_chapter)
+        if not found:
+            return None
+        oi, chars, length, style = found
+        return o.spine[oi]["path"], chars / length, style
+
+
+def chapter_to_kobo(kepub, path, within, span=None, style="full"):
+    """-> Kobo bookmark for a point given as chapter + fraction, or None. A known span wins."""
+    with Epub(kepub) as k:
+        ki = next((i for i, s in enumerate(k.spine) if s["path"] in (path, unquote(path))), None)
         if ki is None:
             return None
-        oi = next((i for i, s in enumerate(o.spine) if s["path"] == k.spine[ki]["path"]), None)
-        if oi is None:  # the cover page kepubify adds in front of some books
-            return o.cfi_at(0, 0), 0.0, style
         ids, starts = k.spans(ki)
-        length = max(1, o.length(oi))
-        if value in ids:
-            chars = starts[ids.index(value)]
-        elif percent_in_chapter is not None:
-            chars = int(length * max(0, min(100, percent_in_chapter)) / 100)
-        else:
-            return None
-        return o.cfi_at(oi, chars), o.fraction(oi, chars / length), style
+        found = {"ProgressPercent": round(k.fraction(ki, within) * 100),
+                 "ContentSourceProgressPercent": round(within * 100)}
+        if ids:
+            if span not in ids:
+                span = ids[max(0, bisect_right(starts, int(k.length(ki) * within)) - 1)]
+            found["Location"] = {"Value": span, "Type": "KoboSpan", "Source": k.source(ki, style)}
+        return found
 
 
 def abs_to_kobo(original, kepub, cfi, fraction, style="full"):

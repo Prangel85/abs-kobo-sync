@@ -9,6 +9,7 @@ services:
       # The address the Kobo will use to reach this container
       PUBLIC_URL: ${PUBLIC_URL:?set it in .env}
       # Optional, see the README
+      KOMGA_URL: ${KOMGA_URL:-}
       KOBO_STORE_PROXY: ${KOBO_STORE_PROXY:-true}
       CACHE_MAX_MB: ${CACHE_MAX_MB:-4096}
       LOG_LEVEL: ${LOG_LEVEL:-INFO}

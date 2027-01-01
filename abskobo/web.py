@@ -8,10 +8,12 @@ from flask import Blueprint, current_app, flash, redirect, render_template, requ
 
 from .abs import AbsClient, AbsError
 from .i18n import language, t
+from .komga import KomgaClient
 from .logs import log
 
 bp = Blueprint("web", __name__)
 NOT_RESPONDING = "Audiobookshelf is not responding. Check that it is running and that ABS_URL is correct."
+KOMGA_NOT_RESPONDING = "Komga is not responding. Check that it is running and that KOMGA_URL is correct."
 
 
 @bp.app_context_processor
@@ -101,9 +103,20 @@ def home():
         log.warning("collections not available: %s", e)
         error = t("Audiobookshelf no longer accepts your key. Sign out and enter a new one."
                   if e.status in (401, 403) else NOT_RESPONDING)
+    komga, boxes, client = ext("config").komga_url, [], ext("library").komga(me)
+    if client:
+        try:
+            boxes = [dict(c, id=i) for i, c in client.containers().items()]
+        except AbsError as e:
+            log.warning("Komga lists not available: %s", e)
+            error = error or t("Komga no longer accepts your key. Disconnect it and enter a new one."
+                               if e.status in (401, 403) else KOMGA_NOT_RESPONDING)
+    order = {"readlist": 0, "collection": 1, "library": 2}
+    boxes.sort(key=lambda c: (order[c["kind"]], c["name"].lower()))
     devices = db.all("SELECT * FROM devices WHERE user_id=? ORDER BY id", me["id"])
     for d in devices:
         d["chosen"] = json.loads(d["collections"]) if d["collections"] else None
+        d["komga"] = json.loads(d["komga"] or "[]")
         counts = db.one("SELECT SUM(file_fp!='' AND hidden=0) AS here, SUM(hidden) AS hidden "
                         "FROM dev_items WHERE device_id=?", d["id"])
         d["here"], d["hidden"] = counts["here"] or 0, counts["hidden"] or 0
@@ -114,7 +127,8 @@ def home():
     default = {c["id"] for c in collections if c["name"].strip().lower() == "kobo"}
     return render_template("home.html", me=me, devices=devices, collections=collections, default=default,
                            error=error, csrf=session.get("csrf"), sso=proxy_name(),
-                           store_proxy=ext("config").store_proxy)
+                           store_proxy=ext("config").store_proxy,
+                           komga=komga, komga_on=bool(client), boxes=boxes)
 
 
 @bp.post("/login")
@@ -140,6 +154,33 @@ def login():
     return redirect(url_for("web.home"))
 
 
+@bp.post("/komga")
+def komga_connect():
+    key = request.form.get("key", "").strip()
+    if not ext("config").komga_url:
+        return redirect(url_for("web.home"))
+    try:
+        if not key or not key.isascii() or not key.isprintable():
+            raise AbsError("malformed key", 401)
+        if not KomgaClient(ext("config").komga_url, key, 15).me().get("id"):
+            raise AbsError("response without a user", 401)
+    except AbsError as e:
+        log.warning("Komga key rejected: %s", e)
+        flash(t("Komga does not accept this key.") if e.status in (401, 403) else t(KOMGA_NOT_RESPONDING))
+        return redirect(url_for("web.home"))
+    ext("db").run("INSERT OR REPLACE INTO komga VALUES(?,?)", session["user"], key)
+    flash(t("Komga connected. Now choose what to sync for each Kobo."))
+    return redirect(url_for("web.home"))
+
+
+@bp.post("/komga/disconnect")
+def komga_disconnect():
+    ext("db").run("DELETE FROM komga WHERE user_id=?", session["user"])
+    ext("db").run("UPDATE devices SET komga=NULL WHERE user_id=?", session["user"])
+    flash(t("Komga disconnected. Its books will leave the Kobo at the next sync."))
+    return redirect(url_for("web.home"))
+
+
 @bp.post("/logout")
 def logout():
     if proxy_name():  # signing out of the proxy is up to the proxy: this only removes the link
@@ -153,16 +194,20 @@ def _choice():
     return None if request.form.get("scope") == "all" else request.form.getlist("collection")
 
 
+def _komga_choice():
+    return [c for c in request.form.getlist("komga") if c.split(":")[0] in ("library", "collection", "readlist")]
+
+
 @bp.post("/devices")
 def create():
     chosen = _choice()
-    if chosen == []:
+    if chosen == [] and not _komga_choice():
         flash(t("Choose at least one collection, or the whole library."))
         return redirect(url_for("web.home"))
-    ext("db").run("INSERT INTO devices(user_id,name,key,collections,shelves) VALUES(?,?,?,?,?)",
+    ext("db").run("INSERT INTO devices(user_id,name,key,collections,shelves,komga) VALUES(?,?,?,?,?,?)",
                   session["user"], request.form.get("name", "").strip()[:60] or "Kobo",
                   secrets.token_urlsafe(24), None if chosen is None else json.dumps(chosen),
-                  int("shelves" in request.form))
+                  int("shelves" in request.form), json.dumps(_komga_choice()))
     flash(t("Kobo added. Now copy the line to the reader."))
     return redirect(url_for("web.home"))
 
@@ -172,11 +217,12 @@ def update(device_id):
     device, chosen = own_device(device_id), _choice()
     if not device:
         return redirect(url_for("web.home"))
-    if chosen == []:
+    if chosen == [] and not _komga_choice():
         flash(t("Choose at least one collection, or the whole library."))
         return redirect(url_for("web.home"))
-    ext("db").run("UPDATE devices SET collections=?, shelves=? WHERE id=?",
-                  None if chosen is None else json.dumps(chosen), int("shelves" in request.form), device_id)
+    ext("db").run("UPDATE devices SET collections=?, shelves=?, komga=? WHERE id=?",
+                  None if chosen is None else json.dumps(chosen), int("shelves" in request.form),
+                  json.dumps(_komga_choice()), device_id)
     flash(t("Saved. Changes will arrive at the next sync."))
     return redirect(url_for("web.home"))
 

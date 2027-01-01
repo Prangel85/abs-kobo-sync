@@ -7,6 +7,7 @@ import tempfile
 import threading
 import zipfile
 
+from . import comics
 from .logs import log
 
 
@@ -45,12 +46,15 @@ class Files:
             temp = tempfile.mkdtemp(prefix="tmp", dir=self.folder)
             try:
                 original, kepub = os.path.join(temp, "original.epub"), os.path.join(temp, "book.kepub.epub")
-                with client.ebook(book["id"]) as r, open(original, "wb") as f:
-                    for chunk in r.iter_content(1 << 16):
-                        f.write(chunk)
+                if book.get("comic"):
+                    comics.build(client, book, original)
+                else:
+                    with client.ebook(book["id"]) as r, open(original, "wb") as f:
+                        for chunk in r.iter_content(1 << 16):
+                            f.write(chunk)
                 if not zipfile.is_zipfile(original):
                     raise ValueError("the downloaded file is not a valid EPUB")
-                if book["is_kepub"] or not self._convert(original, kepub, book):
+                if book["is_kepub"] or book.get("comic") or not self._convert(original, kepub, book):
                     os.link(original, kepub)
                 os.rename(temp, self._dir(book))
             except BaseException:

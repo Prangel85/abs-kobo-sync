@@ -11,6 +11,7 @@ import uuid
 from flask import Blueprint, Response, current_app, g, jsonify, request, send_file
 
 from .abs import NAMESPACE, AbsError, _fp, ms_to_kobo, progress_sig
+from .komga import is_komga
 from .library import now_ms
 from .logs import log
 from .resources import build_resources
@@ -86,7 +87,8 @@ def metadata(book):
         "CurrentDisplayPrice": {"CurrencyCode": "EUR", "TotalAmount": 0},
         "CurrentLoveDisplayPrice": {"TotalAmount": 0},
         "Description": book["description"],
-        "DownloadUrls": [{"Format": "KEPUB", "Platform": "Generic",
+        # Comics have a fixed layout: as EPUB3FL the Kobo shows them full screen.
+        "DownloadUrls": [{"Format": "EPUB3FL" if book.get("comic") else "KEPUB", "Platform": "Generic",
                           "Size": os.path.getsize(cached[1]) if cached else book["size"],
                           "Url": "%s/download/%s/kepub" % (prefix(), book["uuid"])}],
         "ExternalIds": [], "IsEligibleForKoboLove": False, "IsInternetArchive": False,
@@ -175,14 +177,21 @@ def local_changes(device, user, continuing):
     library.push_dirty(user)
     snap = library.snapshot(user, max_age=120 if continuing else 0)
     wanted, shelves, can_remove = wanted_books(device, snap)
-    progress, rows = library.progress_map(user), db.dev_items(device["id"])
+    komga = library.komga_snapshot(user, device, max_age=120 if continuing else 0)
+    wanted.update(komga["books"])
+    shelves = shelves + komga["shelves"]
+    progress, rows = {**library.progress_map(user), **komga["progress"]}, db.dev_items(device["id"])
+    # Too many comics would push each other out of the cache before the Kobo downloads them.
+    warm_comics = sum(b["comic"] for b in komga["books"].values()) <= 20
     out, ops, started = [], [], time.monotonic()
 
     def full():
         return len(out) >= config.batch_size or time.monotonic() - started > config.batch_seconds
 
     for item_id, row in rows.items():
-        if item_id in wanted or item_id in snap["missing"] or not can_remove:
+        if item_id in wanted or item_id in snap["missing"] or item_id in komga["kept"]:
+            continue
+        if not (komga["complete"] if is_komga(item_id) else can_remove):
             continue
         if full():
             return out, ops, True
@@ -202,17 +211,26 @@ def local_changes(device, user, continuing):
             continue
         if full():
             return out, ops, True
+        state = None
+        if new or row["state_sig"] != sig:
+            try:
+                state = library.reading_state(user, device, book, mine)
+            except AbsError as e:
+                if not is_komga(book["id"]):
+                    raise
+                log.warning("'%s' left for the next sync: %s", book["title"], e)
+                continue
         if new:
             if row["file_fp"]:  # replaced file: the Kobo only downloads it again if it disappears first
                 out.append(item("ChangedEntitlement", book, removed=True))
-            out.append(item("NewEntitlement", book, library.reading_state(user, device, book, mine)))
-            if len(wanted) <= 200:  # with a whole library, only convert what actually gets downloaded
-                library.files.warm(book, library.client(user))
+            out.append(item("NewEntitlement", book, state))
+            # With a whole library, only convert what actually gets downloaded.
+            if warm_comics if book.get("comic") else len(wanted) <= 200:
+                library.files.warm(book, library.client(user, book))
         elif row["meta_fp"] != book["meta_fp"]:
             out.append(item("ChangedEntitlement", book))
         if row["state_sig"] != sig:
             # For books it already has, the Kobo only accepts progress as a separate entry.
-            state = library.reading_state(user, device, book, mine)
             out.append({"ChangedReadingState": {"ReadingState": state}})
         ops.append(["put", book["id"], {"file_fp": book["file_fp"], "meta_fp": book["meta_fp"], "state_sig": sig}])
 
@@ -231,7 +249,7 @@ def local_changes(device, user, continuing):
                 "Items": [{"RevisionId": b["uuid"], "Type": "ProductRevisionTagItem"} for b in books]}}})
             ops.append(["tag", tag_id, digest])
     for tag_id in set(sent) - set(current):
-        if can_remove or not device["shelves"]:
+        if (can_remove and komga["complete"]) or not device["shelves"]:
             out.append({"DeletedTag": {"Tag": {"Id": tag_id, "LastModified": ms_to_kobo(now_ms())}}})
             ops.append(["untag", tag_id])
     return out, ops, False
@@ -362,7 +380,7 @@ def book_state(book_uuid):
         return passthrough("v1/library/%s/state" % book_uuid)
     if request.method == "GET":
         try:
-            progress = library.client(g.user).progress(book["id"])
+            progress = library.client(g.user, book).progress(book["id"])
             return jsonify([library.reading_state(g.user, g.device, book, progress)])
         except AbsError as e:
             return jsonify({"error": str(e)}), 502
@@ -393,12 +411,12 @@ def download(book_uuid):
     if not book:
         return jsonify({"error": "unknown book"}), 404
     try:
-        _, kepub = ext("files").get(book, ext("library").client(g.user))
+        _, kepub = ext("files").get(book, ext("library").client(g.user, book))
     except (AbsError, OSError, ValueError) as e:
         log.error("download of '%s' failed: %s", book["title"], e)
         return jsonify({"error": "download failed"}), 502
     return send_file(kepub, mimetype="application/epub+zip", conditional=True,
-                     as_attachment=True, download_name=book["uuid"] + ".kepub.epub")
+                     as_attachment=True, download_name=book["uuid"] + (".epub" if book.get("comic") else ".kepub.epub"))
 
 
 @bp.get("/<image_id>/<width>/<height>/<grey>/image.jpg")
@@ -410,9 +428,12 @@ def cover(image_id, width, height, grey, quality=None):
     # A few fixed widths: ABS resizes once and then serves from its cache.
     size = next((w for w in (360, 720, 1080) if width.isdigit() and int(width) <= w), 1080)
     try:
-        r = ext("library").client(g.user).cover(book["id"], size)
+        r = ext("library").client(g.user, book).cover(book, size)
     except AbsError as e:
         return "", 404 if e.status == 404 else 502
+    except (OSError, ValueError) as e:  # a comic whose first page is damaged
+        log.warning("no cover for '%s': %s", book["title"], e)
+        return "", 404
     return Response(r.content, content_type=r.headers.get("Content-Type", "image/jpeg"))
 
 

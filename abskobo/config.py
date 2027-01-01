@@ -24,6 +24,7 @@ class Config:
     timeout: float = 30.0
     kepubify: str = "kepubify"
     port: int = 8484
+    komga_url: str = ""  # empty = Komga is not used
     auth_header: str = ""  # header carrying the user name set by the auth proxy; empty = off
     auth_trusted: tuple = ()  # networks it is accepted from; empty = any
 
@@ -35,6 +36,8 @@ class Config:
         for name in ("ABS_URL", "PUBLIC_URL"):
             if not env[name].startswith(("http://", "https://")):
                 raise SystemExit(name + " must start with http:// or https://")
+        if env.get("KOMGA_URL") and not env["KOMGA_URL"].startswith(("http://", "https://")):
+            raise SystemExit("KOMGA_URL must start with http:// or https://")
         header = (env.get("AUTH_PROXY_HEADER") or "").strip()
         if header and not re.fullmatch(r"[A-Za-z0-9-]+", header):
             raise SystemExit("AUTH_PROXY_HEADER is not a valid header name")
@@ -47,6 +50,7 @@ class Config:
             auth_header=header,
             auth_trusted=trusted,
             abs_url=env["ABS_URL"].rstrip("/"),
+            komga_url=(env.get("KOMGA_URL") or "").rstrip("/"),
             public_url=env["PUBLIC_URL"].rstrip("/"),
             data_dir=env.get("DATA_DIR") or "/data",
             store_proxy=_flag(env.get("KOBO_STORE_PROXY"), True),

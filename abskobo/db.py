@@ -21,9 +21,10 @@ CREATE TABLE IF NOT EXISTS states(
   user_id TEXT, item_id TEXT, kobo TEXT, modified INTEGER, abs_sig TEXT, dirty INTEGER DEFAULT 0,
   device_id INTEGER, PRIMARY KEY(user_id, item_id));
 CREATE TABLE IF NOT EXISTS items(item_id TEXT PRIMARY KEY, uuid TEXT UNIQUE, stamp TEXT, data TEXT);
+CREATE TABLE IF NOT EXISTS komga(user_id TEXT PRIMARY KEY, key TEXT NOT NULL);
 """
 # Columns added after the first release: created on existing databases too.
-COLUMNS = [("devices", "relay_store", "INTEGER DEFAULT 0")]
+COLUMNS = [("devices", "relay_store", "INTEGER DEFAULT 0"), ("devices", "komga", "TEXT")]
 
 
 class DB:

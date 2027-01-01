@@ -22,32 +22,37 @@ class AbsError(RuntimeError):
 
 
 class AbsClient:
+    service = "Audiobookshelf"
+
     def __init__(self, base_url, token, timeout=30.0):
         self.base, self.token, self.timeout = base_url, token, timeout
         self._local = threading.local()
+
+    def authorise(self, session):
+        session.headers["Authorization"] = "Bearer " + self.token
 
     @property
     def session(self):
         if not hasattr(self._local, "session"):
             self._local.session = requests.Session()
-            self._local.session.headers["Authorization"] = "Bearer " + self.token
+            self.authorise(self._local.session)
         return self._local.session
 
     def call(self, method, path, **kw):
         try:
             r = self.session.request(method, self.base + path, timeout=self.timeout, **kw)
         except requests.RequestException as e:
-            raise AbsError("Audiobookshelf unreachable: %s" % type(e).__name__) from e
+            raise AbsError("%s unreachable: %s" % (self.service, type(e).__name__)) from e
         if r.status_code >= 400:
             r.close()
-            raise AbsError("Audiobookshelf answered %s to %s" % (r.status_code, path), r.status_code)
+            raise AbsError("%s answered %s to %s" % (self.service, r.status_code, path), r.status_code)
         return r
 
     def json(self, method, path, **kw):
         try:
             return self.call(method, path, **kw).json()
         except ValueError as e:
-            raise AbsError("Invalid response from Audiobookshelf for " + path) from e
+            raise AbsError("Invalid response from %s for %s" % (self.service, path)) from e
 
     def me(self):
         return self.json("GET", "/api/me")
@@ -93,8 +98,8 @@ class AbsClient:
     def ebook(self, item_id):
         return self.call("GET", "/api/items/%s/ebook" % item_id, stream=True)
 
-    def cover(self, item_id, width):
-        return self.call("GET", "/api/items/%s/cover" % item_id, params={"width": width, "format": "jpeg"})
+    def cover(self, book, width):
+        return self.call("GET", "/api/items/%s/cover" % book["id"], params={"width": width, "format": "jpeg"})
 
 
 def _fp(*parts):

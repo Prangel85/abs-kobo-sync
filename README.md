@@ -1,12 +1,14 @@
 # abs-kobo-sync
 
 Read your [Audiobookshelf](https://www.audiobookshelf.org/) (ABS) ebooks on a Kobo, using the reader's own Sync button.
-ABS stays your only library: no Calibre, no second copy of your books to look after.
+No Calibre, no second copy of your books to look after. If you also use [Komga](https://komga.org/), its books and comics
+can arrive on the same Kobo, through the same sync.
 
 - **Books**: EPUBs are delivered as KEPUB, with cover, authors and series.
 - **You choose what goes where**: pick one or more ABS collections for each Kobo, or the whole library. Collections
   show up as shelves.
-- **Two-way progress**: position and "finished" status travel from Kobo to ABS and back. The most recent reading wins.
+- **Komga, if you want it**: EPUB, CBZ and CBR, in separate or mixed libraries. Comics open as fixed-layout books.
+- **Two-way progress**: position and "finished" status travel from Kobo to ABS or Komga and back. The most recent reading wins.
 - **Kobo store**: your purchases and your Kobo account keep working.
 - **Several readers, several users**: every Kobo has its own address, tied to one ABS user.
 - **English and Italian**: the web page follows the language of your browser.
@@ -16,13 +18,14 @@ ABS stays your only library: no Calibre, no second copy of your books to look af
 ```
 Kobo  <──sync──>  abs-kobo  <──API──>  Audiobookshelf
                       │
+                      ├──────<──API──>  Komga (optional)
                       └──────────────>  Kobo store (optional)
 ```
 
 The Kobo is told to use abs-kobo instead of the Kobo store. abs-kobo answers with your ABS books and adds whatever the
 store returns. It converts books with [kepubify](https://github.com/pgaskin/kepubify), and translates the reading position
 between the Kobo's format and the one used by the ABS web reader.
-The only thing it writes to ABS is the reading progress.
+The only thing it writes to ABS and Komga is the reading progress.
 
 ## Requirements
 
@@ -99,7 +102,28 @@ To undo it, set the line back to `api_endpoint=https://storeapi.kobo.com`.
 - **If ABS is down**, progress sent by the Kobo is kept and delivered at a later sync.
 - **Usage statistics** from the reader are not forwarded to Kobo.
 
-Limits: EPUB only (no PDF, MOBI, CBZ or audiobooks). Highlights and notes stay on the Kobo.
+Limits: from ABS, EPUB only (no PDF, MOBI, CBZ or audiobooks). Highlights and notes stay on the Kobo.
+
+## Komga
+
+Audiobookshelf is still needed: it is how you sign in to the web page. To add Komga:
+
+1. Set `KOMGA_URL` in `.env` to the address of Komga as seen from the container, e.g. `http://192.168.1.10:25600`, and
+   run `docker compose up -d`. If your `compose.yaml` is older than version 0.4.0, add the `KOMGA_URL` line to it first.
+2. In Komga, create an API key in your account settings. The user must be allowed to download files and read pages.
+3. Paste the key in the *Komga* section of the abs-kobo web page.
+4. Under *What to sync* of each Kobo, choose read lists, collections or whole libraries.
+
+Good to know:
+
+- **Comics** (CBZ, CBR) are turned into fixed-layout EPUBs, one page per chapter, so progress is exact to the page. Large
+  pages are scaled down to what a 7" Kobo can show. The first download of a volume can take several seconds.
+- **Space**: a volume can still take tens of megabytes. A read list or a collection is usually better than a whole library.
+- **Manga**: set the reading direction of the series to "right to left" in Komga, otherwise it opens left to right.
+- **If Komga is down**, or a chosen list is deleted, nothing is removed from the Kobo and ABS books keep syncing.
+
+Tested with a CBZ library on a Kobo Aura with firmware 4.38. CBR, EPUB and mixed libraries are covered by the automated
+tests against Komga 1.30.3.
 
 ## Configuration
 
@@ -109,6 +133,7 @@ Set these in `.env`:
 |---|---|---|
 | `ABS_URL` | required | Address of Audiobookshelf as seen from the container |
 | `PUBLIC_URL` | required | Address the Kobo uses |
+| `KOMGA_URL` | off | Address of Komga as seen from the container, see [above](#komga) |
 | `ABS_KOBO_VERSION` | `latest` | Image version |
 | `KOBO_STORE_PROXY` | `true` | `false` leaves the Kobo store out completely |
 | `CACHE_MAX_MB` | `4096` | Space for converted books; the least used are deleted first |
@@ -144,7 +169,7 @@ docker compose pull && docker compose up -d
 Every release stays available as `ghcr.io/prangel85/abs-kobo-sync:<version>`. To go back to an earlier one, or to stay on
 one, set `ABS_KOBO_VERSION` in `.env`.
 
-The `data` volume holds the ABS API keys and the record of what is on each reader: include it in your backups, and keep
+The `data` volume holds the ABS and Komga API keys and the record of what is on each reader: include it in your backups, and keep
 them private.
 
 ## Troubleshooting
@@ -156,6 +181,7 @@ Run `docker compose logs -f` and tap Sync. The log never contains reader keys, b
 | Nothing new | The Kobo does not reach the container: check the `api_endpoint` line, then DNS and reverse proxy |
 | `-> 401` on every request | Wrong key in `api_endpoint`, or the reader was unpaired. A single `401` is normal |
 | `sync without the ABS books` | ABS cannot be reached, or the API key is no longer valid |
+| `sync without the Komga books` | Komga cannot be reached, or the API key is no longer valid. ABS books are not affected |
 | `the Kobo store answered …` | The Kobo store refused the request. ABS books are not affected |
 | Sync stopped after a firmware update | Updates can remove the `api_endpoint` line: check that it is still there |
 | Sync stuck at "Checking for updates" on firmware 6 | Turn on *Compatibility with firmware 6 and newer*, see [below](#firmware-6-and-newer) |
@@ -178,7 +204,8 @@ pytest
 ```
 
 `tests/test_e2e.py` only runs with `ABS_TEST_URL` and `ABS_TEST_BOOKS` set. **Use an empty, disposable ABS: it deletes the
-libraries it finds.** The [workflow](.github/workflows/docker.yml) shows how to start one.
+libraries it finds.** `tests/test_komga.py` also needs `KOMGA_TEST_URL` and `KOMGA_TEST_KEY`, the key printed by
+`tests/start_komga.sh`. The [workflow](.github/workflows/docker.yml) shows how to start one.
 
 To add a language to the web page, add its dictionary to `abskobo/i18n.py`.
 
@@ -188,7 +215,7 @@ I did not write this code myself. The code, the tests and this documentation wer
 [Claude](https://claude.com/claude-code), Anthropic's AI assistant. I had the idea, decided what the app should do, and
 tried it on my own Kobo and server, where I use it.
 
-There is an automated test suite that runs against a real Audiobookshelf, but the code has not had an independent review
+There is an automated test suite that runs against a real Audiobookshelf and a real Komga, but the code has not had an independent review
 by a developer. Keep that in mind before exposing it to the internet. Bug reports, reviews and corrections are welcome.
 
 ## Credits and license

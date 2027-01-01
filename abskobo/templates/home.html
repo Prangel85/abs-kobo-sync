@@ -1,11 +1,16 @@
 {% extends "base.html" %}
-{% macro choice(id, chosen, shelves) %}
+{% macro choice(id, chosen, shelves, picked) %}
 <fieldset><legend>{{ t("Books to sync") }}</legend>
 <label><input type="radio" name="scope" value="some" {{ 'checked' if chosen is not none }}>{{ t("Only these collections") }}</label>
 <div class="sub">{% for c in collections %}<label><input type="checkbox" name="collection" value="{{ c.id }}" {{ 'checked' if chosen is not none and c.id in chosen }}>{{ c.name }} <span class="soft">({{ c['items']|length }})</span></label>
 {% else %}<p class="soft">{{ t("There are no collections in Audiobookshelf. Create one, for instance “Kobo”, and reload this page.") }}</p>{% endfor %}
 {% for gone in (chosen or []) if gone not in collections|map(attribute='id')|list %}<label><input type="checkbox" name="collection" value="{{ gone }}" checked>{{ t("Collection no longer available") }} <span class="soft">{{ t("(while it is selected, no book is removed from the Kobo)") }}</span></label>{% endfor %}</div>
 <label><input type="radio" name="scope" value="all" {{ 'checked' if chosen is none }}>{{ t("The whole library") }}</label></fieldset>
+{% if komga_on %}<fieldset><legend>{{ t("Komga books to sync") }}</legend>
+{% for c in boxes %}<label><input type="checkbox" name="komga" value="{{ c.id }}" {{ 'checked' if c.id in picked }}>{{ c.name }} <span class="soft">({{ t("read list, books: %s") % c.count if c.kind == 'readlist' else t("collection, series: %s") % c.count if c.kind == 'collection' else t("whole library") }})</span></label>
+{% else %}<p class="soft">{{ t("There is nothing to choose in Komga yet.") }}</p>{% endfor %}
+{% for gone in picked if gone not in boxes|map(attribute='id')|list %}<label><input type="checkbox" name="komga" value="{{ gone }}" checked>{{ t("Not available right now") }} <span class="soft">{{ t("(while it is selected, no book is removed from the Kobo)") }}</span></label>{% endfor %}
+<p class="soft">{{ t("Comics take a lot of space on the Kobo: a read list or a collection is usually better than a whole library.") }}</p></fieldset>{% endif %}
 <label><input type="checkbox" name="shelves" {{ 'checked' if shelves }}>{{ t("Show collections as shelves on the Kobo") }}</label>
 {% endmacro %}
 {% block body %}
@@ -19,14 +24,17 @@
 <code>api_endpoint={{ d.endpoint }}</code>
 <p class="soft">{{ t("Anyone who has this address can download your books: do not share it. To undo it, set the line back to api_endpoint=https://storeapi.kobo.com") }}</p></details>
 <details><summary>{{ t("What to sync") }}</summary><form method="post" action="/devices/{{ d.id }}"><input type="hidden" name="csrf" value="{{ csrf }}">
-{{ choice(d.id, d.chosen, d.shelves) }}<div class="row"><button>{{ t("Save") }}</button></div></form></details>
+{{ choice(d.id, d.chosen, d.shelves, d.komga) }}<div class="row"><button>{{ t("Save") }}</button></div></form></details>
 {% if store_proxy %}<details {{ 'open' if d.firmware6 and not d.relay_store }}><summary>{{ t("Compatibility") }}</summary><form method="post" action="/devices/{{ d.id }}/compatibility"><input type="hidden" name="csrf" value="{{ csrf }}">
 <label><input type="checkbox" name="relay_store" {{ 'checked' if d.relay_store }}>{{ t("Compatibility with firmware 6 and newer") }}</label>
 <p class="soft">{{ t("Turn it on if sync stops at “Checking for updates”. Requests to the Kobo store then go through this server instead of being redirected. Not needed on firmware 4.") }}</p>
 <div class="row"><button>{{ t("Save") }}</button></div></form></details>{% endif %}
 <div class="row">{% if d.hidden %}<form method="post" action="/devices/{{ d.id }}/restore"><input type="hidden" name="csrf" value="{{ csrf }}"><button class="quiet">{{ t("Send the books removed on the Kobo again (%s)") % d.hidden }}</button></form>{% endif %}</div>
 <details><summary>{{ t("Unpair") }}</summary><form method="post" action="/devices/{{ d.id }}/delete"><input type="hidden" name="csrf" value="{{ csrf }}"><p class="soft">{{ t("The address stops working at once. Your books in Audiobookshelf are not affected.") }}</p><button class="quiet">{{ t("Unpair this Kobo") }}</button></form></details></section>{% endfor %}
+{% if komga %}<section><h2>Komga</h2>
+{% if komga_on %}<p class="soft">{{ t("Connected. Choose what to sync under “What to sync” of each Kobo.") }}</p><form method="post" action="/komga/disconnect"><input type="hidden" name="csrf" value="{{ csrf }}"><div class="row"><button class="quiet">{{ t("Disconnect Komga") }}</button></div></form>
+{% else %}<p>{{ t("To sync the books and comics you have in Komga too, create an API key in Komga, in your account settings, and paste it here.") }}</p><form method="post" action="/komga"><input type="hidden" name="csrf" value="{{ csrf }}"><label for="key">{{ t("Komga API key") }}</label><input id="key" type="password" name="key" autocomplete="off" required><div class="row"><button>{{ t("Connect") }}</button></div></form>{% endif %}</section>{% endif %}
 <section><h2>{{ t("Add a Kobo") }}</h2><form method="post" action="/devices"><input type="hidden" name="csrf" value="{{ csrf }}">
 <label for="name">{{ t("Name") }}</label><input id="name" type="text" name="name" placeholder="Kobo" maxlength="60">
-{{ choice('new', default, true) }}<div class="row"><button>{{ t("Add") }}</button></div></form></section>
+{{ choice('new', default, true, []) }}<div class="row"><button>{{ t("Add") }}</button></div></form></section>
 {% endblock %}
