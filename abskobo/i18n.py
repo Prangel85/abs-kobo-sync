@@ -41,6 +41,12 @@ IT = {
         "api_endpoint=https://storeapi.kobo.com",
     "What to sync": "Cosa sincronizzare",
     "Save": "Salva",
+    "Compatibility": "Compatibilità",
+    "Compatibility with firmware 6 and newer": "Compatibilità con il firmware 6 e successivi",
+    "Turn it on if sync stops at “Checking for updates”. Requests to the Kobo store then go through this server "
+    "instead of being redirected. Not needed on firmware 4.":
+        "Attivala se il sync si ferma alla ricerca di aggiornamenti («Checking for updates»). Le richieste allo store "
+        "Kobo passeranno da questo server invece di essere reindirizzate. Con il firmware 4 non serve.",
     "Send the books removed on the Kobo again (%s)": "Rimanda i libri tolti dal Kobo (%s)",
     "Unpair": "Scollega",
     "The address stops working at once. Your books in Audiobookshelf are not affected.":

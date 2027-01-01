@@ -107,12 +107,14 @@ def home():
         counts = db.one("SELECT SUM(file_fp!='' AND hidden=0) AS here, SUM(hidden) AS hidden "
                         "FROM dev_items WHERE device_id=?", d["id"])
         d["here"], d["hidden"] = counts["here"] or 0, counts["hidden"] or 0
+        d["firmware6"] = (d["firmware"] or "").split(".")[0].isdigit() and int(d["firmware"].split(".")[0]) >= 6
         d["endpoint"] = "%s/kobo/%s" % (ext("config").public_url, d["key"])
         d["when"] = time.strftime("%d/%m/%Y %H:%M" if language() == "it" else "%Y-%m-%d %H:%M",
                                   time.localtime(d["last_sync"] / 1000)) if d["last_sync"] else None
     default = {c["id"] for c in collections if c["name"].strip().lower() == "kobo"}
     return render_template("home.html", me=me, devices=devices, collections=collections, default=default,
-                           error=error, csrf=session.get("csrf"), sso=proxy_name())
+                           error=error, csrf=session.get("csrf"), sso=proxy_name(),
+                           store_proxy=ext("config").store_proxy)
 
 
 @bp.post("/login")
@@ -176,6 +178,14 @@ def update(device_id):
     ext("db").run("UPDATE devices SET collections=?, shelves=? WHERE id=?",
                   None if chosen is None else json.dumps(chosen), int("shelves" in request.form), device_id)
     flash(t("Saved. Changes will arrive at the next sync."))
+    return redirect(url_for("web.home"))
+
+
+@bp.post("/devices/<int:device_id>/compatibility")
+def compatibility(device_id):
+    if own_device(device_id):
+        ext("db").run("UPDATE devices SET relay_store=? WHERE id=?", int("relay_store" in request.form), device_id)
+        flash(t("Saved. Changes will arrive at the next sync."))
     return redirect(url_for("web.home"))
 
 

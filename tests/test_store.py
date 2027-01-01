@@ -114,3 +114,75 @@ def test_store_only_gets_its_own_token(strict, token, sent):
     sync_with, seen = strict
     assert sync_with(token) == "good.new"
     assert seen == sent
+
+
+@pytest.fixture
+def firmware6(tmp_path):
+    """A store that records what reaches it, and a reader that never follows redirects."""
+    seen, fake = [], Flask("store")
+
+    @fake.route("/<path:p>", methods=["GET", "POST"])
+    def store(p):
+        seen.append(dict(request.headers))
+        if p.endswith("image.jpg"):
+            return Response(b"jpeg", content_type="image/jpeg")
+        return Response(json.dumps({"path": p, "query": request.query_string.decode()}), content_type="application/json",
+                        headers={"x-kobo-test": "1"})
+
+    server = make_server("127.0.0.1", 0, fake, threaded=True)
+    threading.Thread(target=server.serve_forever, daemon=True).start()
+    url = "http://127.0.0.1:%d" % server.server_port
+    config = Config(abs_url="http://127.0.0.1:9", public_url="http://kobo.test", data_dir=str(tmp_path),
+                    store_url=url, covers_url=url + "/covers", kepubify=shutil.which("true"))
+    db = create_app(config).extensions["abskobo"]["db"]
+    db.run("INSERT INTO users VALUES('u','u','t')")
+    db.run("INSERT INTO devices(user_id,name,key) VALUES('u','K','chiave')")
+    client = create_app(config).test_client()
+    yield client, db, seen, server
+    server.shutdown()
+
+
+STORE_GETS = ["/v1/affiliate?a=1", "/v1/user/profile", "/v1/user/loyalty/benefits",
+              "/v1/products/books/subscriptions", "/v1/deals", "/v1/assets"]
+COVER = "/11111111-2222-3333-4444-555555555555/355/530/80/False/image.jpg"
+
+
+def test_store_is_redirected_by_default(firmware6):
+    client, _, seen, _ = firmware6
+    assert {client.get("/kobo/chiave" + p).status_code for p in [*STORE_GETS, COVER]} == {307} and not seen
+
+
+def test_firmware_6_option_never_redirects(firmware6):
+    client, db, seen, server = firmware6
+    db.run("UPDATE devices SET relay_store=1")
+    for p in STORE_GETS:
+        r = client.get("/kobo/chiave" + p, headers={"x-kobo-userkey": "k", "CF-Ray": "1", "Accept-Encoding": "br"})
+        assert r.status_code == 200 and r.json["path"] == p[1:].split("?")[0] and r.headers["x-kobo-test"] == "1"
+        assert seen[-1]["X-Kobo-Userkey"] == "k" and "Cf-Ray" not in seen[-1]
+    assert client.get("/kobo/chiave" + STORE_GETS[0]).json["query"] == "a=1"
+    r = client.get("/kobo/chiave" + COVER, headers={"x-kobo-userkey": "k"})
+    assert r.data == b"jpeg" and "X-Kobo-Userkey" not in seen[-1]  # the image server gets no credentials
+    server.shutdown()
+    server.server_close()
+    assert client.get("/kobo/chiave" + STORE_GETS[1]).status_code == 200  # store unreachable: the sync goes on
+
+
+@pytest.mark.parametrize("agent,firmware", [("Mozilla/5.0 (Kobo Touch 0379/4.38.21908)", "4.38.21908"),
+                                            ("eReader/0390/6.1.286258", "6.1.286258")])
+def test_firmware_is_recognised(firmware6, agent, firmware):
+    client, db, _, _ = firmware6
+    client.get("/kobo/chiave/v1/library/sync", headers={"User-Agent": agent})
+    assert db.one("SELECT firmware FROM devices")["firmware"] == firmware
+
+
+def test_database_of_an_older_version(tmp_path):
+    import sqlite3
+    from abskobo.db import DB
+    path = str(tmp_path / "a.db")
+    con = sqlite3.connect(path)
+    con.execute("CREATE TABLE devices(id INTEGER PRIMARY KEY, user_id TEXT, name TEXT)")
+    con.execute("INSERT INTO devices VALUES(1,'u','K')")
+    con.commit()
+    con.close()
+    for _ in range(2):
+        assert DB(path).one("SELECT * FROM devices")["relay_store"] == 0

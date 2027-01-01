@@ -8,7 +8,7 @@ import threading
 import time
 import uuid
 
-from flask import Blueprint, Response, current_app, g, jsonify, redirect, request, send_file
+from flask import Blueprint, Response, current_app, g, jsonify, request, send_file
 
 from .abs import NAMESPACE, AbsError, _fp, ms_to_kobo, progress_sig
 from .library import now_ms
@@ -18,7 +18,6 @@ from .store import Store
 
 SYNC_HEADER = "x-kobo-synctoken"
 CATEGORY = "00000000-0000-0000-0000-000000000001"
-COVER_CDN = "https://cdn.kobo.com/book-images"
 UUID = "[0-9a-fA-F]{8}(?:-[0-9a-fA-F]{4}){3}-[0-9a-fA-F]{12}"
 _LANGS = {"italian": "it", "italiano": "it", "english": "en", "inglese": "en", "french": "fr", "français": "fr",
           "german": "de", "deutsch": "de", "spanish": "es", "español": "es", "ita": "it", "eng": "en",
@@ -292,7 +291,7 @@ def _sync():
     else:
         headers["x-kobo-sync"] = "continue"
 
-    agent = re.search(r"\(Kobo Touch ([^/)]+)/([\d.]+)\)", request.headers.get("User-Agent", ""))
+    agent = re.search(r"(?:Kobo Touch |eReader/)([^/)\s]+)/([\d.]+)", request.headers.get("User-Agent", ""))
     db.run("UPDATE devices SET seq=?, pending=?, last_sync=?, model=?, firmware=? WHERE id=?",
            seq + 1, json.dumps(ops), now_ms(),
            request.headers.get("x-kobo-devicemodel") or device["model"],
@@ -407,9 +406,7 @@ def download(book_uuid):
 def cover(image_id, width, height, grey, quality=None):
     book = own_book(image_id)
     if not book:
-        if not ext("config").store_proxy:
-            return "", 404
-        return redirect("%s/%s/%s/%s/false/image.jpg" % (COVER_CDN, image_id, width, height), 307)
+        return ext("store").cover(image_id, width, height, g.device["relay_store"])
     # A few fixed widths: ABS resizes once and then serves from its cache.
     size = next((w for w in (360, 720, 1080) if width.isdigit() and int(width) <= w), 1080)
     try:
@@ -455,4 +452,4 @@ def analytics():
 def passthrough(path):
     if any(own_book(u) for u in re.findall(UUID, path)):
         return jsonify({})  # the store knows nothing about our books
-    return ext("store").forward(path) or jsonify({})
+    return ext("store").forward(path, g.device["relay_store"]) or jsonify({})

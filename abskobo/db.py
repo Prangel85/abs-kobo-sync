@@ -22,6 +22,8 @@ CREATE TABLE IF NOT EXISTS states(
   device_id INTEGER, PRIMARY KEY(user_id, item_id));
 CREATE TABLE IF NOT EXISTS items(item_id TEXT PRIMARY KEY, uuid TEXT UNIQUE, stamp TEXT, data TEXT);
 """
+# Columns added after the first release: created on existing databases too.
+COLUMNS = [("devices", "relay_store", "INTEGER DEFAULT 0")]
 
 
 class DB:
@@ -33,6 +35,9 @@ class DB:
         self._con.row_factory = sqlite3.Row
         self._con.execute("PRAGMA journal_mode=WAL")
         self._con.executescript(SCHEMA)
+        for table, column, kind in COLUMNS:
+            if column not in {r["name"] for r in self.all("PRAGMA table_info(%s)" % table)}:
+                self.run("ALTER TABLE %s ADD COLUMN %s %s" % (table, column, kind))
         if path != ":memory:":
             os.chmod(path, 0o600)  # holds the Audiobookshelf API keys
 

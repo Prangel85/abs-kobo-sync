@@ -157,7 +157,17 @@ Run `docker compose logs -f` and tap Sync. The log never contains reader keys, b
 | `-> 401` on every request | Wrong key in `api_endpoint`, or the reader was unpaired. A single `401` is normal |
 | `sync without the ABS books` | ABS cannot be reached, or the API key is no longer valid |
 | `the Kobo store answered …` | The Kobo store refused the request. ABS books are not affected |
-| Sync stopped after a firmware update | Check that the `api_endpoint` line is still there |
+| Sync stopped after a firmware update | Updates can remove the `api_endpoint` line: check that it is still there |
+| Sync stuck at "Checking for updates" on firmware 6 | Turn on *Compatibility with firmware 6 and newer*, see [below](#firmware-6-and-newer) |
+
+### Firmware 6 and newer
+
+Firmware 6 is [reported](https://github.com/janeczku/calibre-web/issues/3776) to stop syncing when a server redirects it to
+the Kobo store. On the web page, under *Compatibility*, each Kobo has an option that makes abs-kobo fetch the store's
+answers itself. It is off by default, because firmware 4 does not need it.
+
+This option follows a fix that other projects report working on firmware 6, but it has not been tried here on a real
+device yet. If you use it, please [open an issue](https://github.com/Prangel85/abs-kobo-sync/issues) to say how it went.
 
 ## Development
 

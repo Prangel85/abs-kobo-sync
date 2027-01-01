@@ -44,10 +44,27 @@ class Store:
     def headers_of(response):
         return {k: v for k, v in response.headers.items() if k.lower() not in _DROP_RESPONSE}
 
-    def forward(self, path):
+    def forward(self, path, relay=False):
+        """Sends the reader to the store or, with `relay`, fetches the answer on its behalf.
+
+        Firmware 6 stops syncing at the first redirect, so it needs the latter.
+        """
         if not self.config.store_proxy:
             return None
-        if request.method in ("GET", "HEAD"):
+        if request.method in ("GET", "HEAD") and not relay:
             return redirect(self.url(path), 307)
         r = self.fetch(path)
         return Response(r.content, r.status_code, self.headers_of(r)) if r is not None else None
+
+    def cover(self, image_id, width, height, relay=False):
+        """The cover of a store book, from the public image server."""
+        url = "%s/%s/%s/%s/false/image.jpg" % (self.config.covers_url, image_id, width, height)
+        if not self.config.store_proxy:
+            return Response(status=404)
+        if not relay:
+            return redirect(url, 307)
+        try:
+            r = requests.get(url, timeout=(4, 20))
+        except requests.RequestException:
+            return Response(status=502)
+        return Response(r.content, r.status_code, content_type=r.headers.get("Content-Type"))

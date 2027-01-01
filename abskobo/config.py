@@ -17,6 +17,7 @@ class Config:
     data_dir: str = "/data"
     store_proxy: bool = True
     store_url: str = "https://storeapi.kobo.com"
+    covers_url: str = "https://cdn.kobo.com/book-images"
     cache_mb: int = 4096
     batch_size: int = 50
     batch_seconds: float = 20.0

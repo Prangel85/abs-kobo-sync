@@ -20,6 +20,10 @@
 <p class="soft">{{ t("Anyone who has this address can download your books: do not share it. To undo it, set the line back to api_endpoint=https://storeapi.kobo.com") }}</p></details>
 <details><summary>{{ t("What to sync") }}</summary><form method="post" action="/devices/{{ d.id }}"><input type="hidden" name="csrf" value="{{ csrf }}">
 {{ choice(d.id, d.chosen, d.shelves) }}<div class="row"><button>{{ t("Save") }}</button></div></form></details>
+{% if store_proxy %}<details {{ 'open' if d.firmware6 and not d.relay_store }}><summary>{{ t("Compatibility") }}</summary><form method="post" action="/devices/{{ d.id }}/compatibility"><input type="hidden" name="csrf" value="{{ csrf }}">
+<label><input type="checkbox" name="relay_store" {{ 'checked' if d.relay_store }}>{{ t("Compatibility with firmware 6 and newer") }}</label>
+<p class="soft">{{ t("Turn it on if sync stops at “Checking for updates”. Requests to the Kobo store then go through this server instead of being redirected. Not needed on firmware 4.") }}</p>
+<div class="row"><button>{{ t("Save") }}</button></div></form></details>{% endif %}
 <div class="row">{% if d.hidden %}<form method="post" action="/devices/{{ d.id }}/restore"><input type="hidden" name="csrf" value="{{ csrf }}"><button class="quiet">{{ t("Send the books removed on the Kobo again (%s)") % d.hidden }}</button></form>{% endif %}</div>
 <details><summary>{{ t("Unpair") }}</summary><form method="post" action="/devices/{{ d.id }}/delete"><input type="hidden" name="csrf" value="{{ csrf }}"><p class="soft">{{ t("The address stops working at once. Your books in Audiobookshelf are not affected.") }}</p><button class="quiet">{{ t("Unpair this Kobo") }}</button></form></details></section>{% endfor %}
 <section><h2>{{ t("Add a Kobo") }}</h2><form method="post" action="/devices"><input type="hidden" name="csrf" value="{{ csrf }}">
